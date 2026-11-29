@@ -8,6 +8,7 @@ const repeticao = defineModel('repeticao', { type: Object, default: null })
 const props = defineProps({
   // Dia selecionado no calendário: primeiro dia da repetição
   data: { type: Date, default: () => new Date() },
+  salvando: { type: Boolean, default: false },
 })
 const emit = defineEmits(['salvar'])
 
@@ -62,13 +63,10 @@ function adicionar() {
 
 function remover(i) {
   faixas.value = faixas.value.filter((_, idx) => idx !== i)
-  emit('salvar')
 }
 
 function atualizar(i, campo, valor) {
   faixas.value = faixas.value.map((f, idx) => (idx === i ? { ...f, [campo]: valor } : f))
-  const faixa = faixas.value[i]
-  if (faixa.inicio && faixa.fim) emit('salvar')
 }
 </script>
 
@@ -166,6 +164,15 @@ function atualizar(i, campo, valor) {
       @click="adicionar"
     >
       <span class="text-base leading-none">+</span> Adicionar Horário
+    </button>
+
+    <button
+      type="button"
+      class="mt-3 flex w-full cursor-pointer items-center justify-center rounded-lg bg-[#0b2f5b] py-3 text-xs font-semibold text-white transition hover:bg-[#174477] disabled:cursor-not-allowed disabled:opacity-60"
+      :disabled="salvando"
+      @click="emit('salvar')"
+    >
+      {{ salvando ? 'Salvando...' : 'Confirmar horários' }}
     </button>
   </div>
 </template>

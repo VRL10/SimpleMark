@@ -27,6 +27,7 @@ const horarios = ref([])
 const diasComConsultas = ref([])
 
 const carregandoHorarios = ref(false)
+const salvandoFaixas = ref(false)
 const erro = ref(null)
 const user = ref(null)
 
@@ -168,6 +169,8 @@ function datasDaRepeticao(inicioRepeticao, { diasSemana, ate }) {
 }
 
 async function salvarFaixas() {
+  if (salvandoFaixas.value) return
+
   const esp = especialidades.value.find(
     (item) => String(item.id) === String(especialidadeId.value),
   )
@@ -189,6 +192,7 @@ async function salvarFaixas() {
     return
   }
 
+  salvandoFaixas.value = true
   try {
     const porId = new Map(horarios.value.map((horario) => [String(horario.id), horario]))
     const existentes = preenchidas.filter((faixa) => porId.has(faixa.key))
@@ -236,6 +240,8 @@ async function salvarFaixas() {
   } catch (e) {
     erro.value = e.message || 'Não foi possível salvar as faixas de horário.'
     await carregarFaixas()
+  } finally {
+    salvandoFaixas.value = false
   }
 }
 
@@ -330,6 +336,7 @@ onMounted(async () => {
             v-model:faixas="faixas"
             v-model:repeticao="repeticao"
             :data="dataSelecionada"
+            :salvando="salvandoFaixas"
             @salvar="salvarFaixas"
           />
           <HorariosAgendados
