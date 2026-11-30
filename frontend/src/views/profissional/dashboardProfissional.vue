@@ -16,17 +16,22 @@ const mesVisivel = ref({ ano: hoje.getFullYear(), mes: hoje.getMonth() + 1 })
 
 const profissional = ref(null)
 const usuario = ref(null)
+const vinculos = ref([])
 const valoresPorEspecialidade = ref({})
 const resumo = ref({ total_agendados: 0, faturamento_previsto: 0 })
 const proximo = ref(null)
 const agenda = ref([])
+const horariosDoDia = ref([])
 const diasComConsultas = ref([])
+const diasComHorarios = ref([])
 const consultasDoMes = ref([])
+const horariosDoMes = ref([])
 const fotoComErro = ref(false)
 const carregando = ref(false)
 const erro = ref(null)
 const erroValores = ref(null)
 const erroHorarios = ref(null)
+let seqMes = 0
 
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
@@ -47,6 +52,7 @@ const iniciais = computed(() =>
     .join(''),
 )
 
+const hhmm = (s) => (s ? s.slice(0, 5) : '')
 const toISODate = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -69,31 +75,22 @@ function normalizarConsulta(consulta, horarios) {
   }
 }
 
-async function atualizarDia() {
-  erroHorarios.value = null
+function atualizarDia() {
   const dataAlvo = toISODate(dataSelecionada.value)
   const consultas = consultasDoMes.value.filter(
     (consulta) => consulta.data === dataAlvo && !['cancelada', 'cancelado'].includes(consulta.status),
   )
-  const vinculos = [...new Set(consultas.map((consulta) => consulta.id_esp_prof))]
-  const respostasHorarios = await Promise.allSettled(
-    vinculos.map((id) =>
-      api.get('/profissional/horarios', {
-        params: { id_esp_prof: id, data: dataAlvo },
-      }),
-    ),
+  const slotsDoDia = horariosDoMes.value.filter((h) => h.data_consulta === dataAlvo)
+  const horarios = new Map(
+    slotsDoDia.map((horario) => [`${horario.id_esp_prof}:${horario.hora_inicio}`, horario.hora_fim]),
   )
-  const horarios = new Map()
-  respostasHorarios.forEach((resultado, indice) => {
-    if (resultado.status === 'rejected') {
-      erroHorarios.value =
-        resultado.reason.message || 'Não foi possível carregar os horários cadastrados.'
-      return
-    }
-    for (const horario of resultado.value.data) {
-      horarios.set(`${vinculos[indice]}:${horario.hora_inicio}`, horario.hora_fim)
-    }
-  })
+  horariosDoDia.value = slotsDoDia.map((horario) => ({
+    id: horario.id_horario,
+    inicio: hhmm(horario.hora_inicio),
+    fim: hhmm(horario.hora_fim),
+    ocupado: horario.ocupado,
+    especialidade: horario.especialidade,
+  }))
   const atendimentos = consultas.map((consulta) => normalizarConsulta(consulta, horarios))
   const finalizados = ['realizada', 'realizado']
   const agora = new Date()
@@ -132,10 +129,14 @@ async function carregarPerfil() {
       const { data: perfil } = await api.get(
         `/profissionais/buscar-info-profissional/${conta.id}`,
       )
+      vinculos.value = perfil.especialidade
+        .filter((item) => item.id_esp_prof != null)
+        .map((item) => ({ id_esp_prof: item.id_esp_prof, nome: item.nome }))
       valoresPorEspecialidade.value = Object.fromEntries(
         perfil.especialidade.map((item) => [item.nome, Number(item.valor)]),
       )
     } catch (e) {
+      vinculos.value = []
       valoresPorEspecialidade.value = {}
       erroValores.value = `Não foi possível carregar os valores das especialidades: ${e.message}`
     }
@@ -149,23 +150,44 @@ async function carregarPerfil() {
 
 async function carregarMes() {
   if (!usuario.value?.id_profissional) return
+  const minhaSeq = ++seqMes
   carregando.value = true
   erro.value = null
+  erroHorarios.value = null
   try {
     const ano = mesVisivel.value.ano
     const mes = mesVisivel.value.mes
     const primeiroDia = new Date(ano, mes - 1, 1)
     const ultimoDia = new Date(ano, mes, 0)
-    const { data } = await api.get(
-      `/api/v1/consultas_profissionais/${usuario.value.id_profissional}/consultas`,
-      {
-        params: {
-          status: '',
-          data_inicio: toISODate(primeiroDia),
-          data_fim: toISODate(ultimoDia),
+    const dataInicio = toISODate(primeiroDia)
+    const dataFim = toISODate(ultimoDia)
+
+    const [{ data }, respostasHorarios] = await Promise.all([
+      api.get(
+        `/api/v1/consultas_profissionais/${usuario.value.id_profissional}/consultas`,
+        {
+          params: {
+            status: '',
+            data_inicio: dataInicio,
+            data_fim: dataFim,
+          },
         },
-      },
-    )
+      ),
+      Promise.allSettled(
+        vinculos.value.map((v) =>
+          api.get('/profissional/horarios', {
+            params: {
+              id_esp_prof: v.id_esp_prof,
+              data_inicio: dataInicio,
+              data_fim: dataFim,
+            },
+          }),
+        ),
+      ),
+    ])
+
+    if (minhaSeq !== seqMes) return
+
     consultasDoMes.value = data
     diasComConsultas.value = [
       ...new Set(
@@ -174,11 +196,33 @@ async function carregarMes() {
           .map((consulta) => Number(consulta.data.slice(8, 10))),
       ),
     ]
-    await atualizarDia()
+
+    const listaHorarios = []
+    respostasHorarios.forEach((resultado, indice) => {
+      if (resultado.status === 'rejected') {
+        erroHorarios.value =
+          resultado.reason.message || 'Não foi possível carregar os horários cadastrados.'
+        return
+      }
+      const espNome = vinculos.value[indice]?.nome ?? ''
+      for (const h of resultado.value.data) {
+        listaHorarios.push({ ...h, especialidade: espNome })
+      }
+    })
+    horariosDoMes.value = listaHorarios.sort((a, b) =>
+      `${a.data_consulta} ${a.hora_inicio}`.localeCompare(`${b.data_consulta} ${b.hora_inicio}`),
+    )
+    diasComHorarios.value = [
+      ...new Set(horariosDoMes.value.map((h) => Number(h.data_consulta.slice(8, 10)))),
+    ]
+
+    atualizarDia()
   } catch (e) {
-    erro.value = e.message || 'Não foi possível carregar os horários e consultas.'
+    if (minhaSeq === seqMes) {
+      erro.value = e.message || 'Não foi possível carregar os horários e consultas.'
+    }
   } finally {
-    carregando.value = false
+    if (minhaSeq === seqMes) carregando.value = false
   }
 }
 
@@ -264,12 +308,64 @@ onMounted(carregarPerfil)
       <ProximoAtendimento :atendimento="proximo" @entrar="entrarNaChamada" />
 
       <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <AgendaHoje :data-texto="dataTexto" :agenda="agenda" :carregando="carregando" />
+        <div class="flex flex-col gap-6">
+          <AgendaHoje :data-texto="dataTexto" :agenda="agenda" :carregando="carregando" />
+
+          <section class="rounded-xl border border-[#e5e9f2] bg-white p-5">
+            <div class="mb-3 flex items-center justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-[#0b2f5b]">Horários Cadastrados no Dia</h3>
+                <p class="mt-0.5 text-[11px] text-gray-500">
+                  {{ dataTexto }} • {{ horariosDoDia.length }}
+                  {{ horariosDoDia.length === 1 ? 'faixa cadastrada' : 'faixas cadastradas' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 cursor-pointer text-[11px] font-bold text-[#0b2f5b] hover:underline"
+                @click="adicionarConsulta"
+              >
+                Gerenciar horários ›
+              </button>
+            </div>
+
+            <p v-if="carregando" class="text-xs text-gray-500">Carregando...</p>
+            <p
+              v-else-if="!horariosDoDia.length"
+              class="rounded-lg bg-[#f1f4fa] p-4 text-center text-[11px] text-gray-500"
+            >
+              Nenhum horário cadastrado para esta data.
+            </p>
+            <ul v-else class="flex flex-col gap-2">
+              <li
+                v-for="h in horariosDoDia"
+                :key="h.id"
+                class="flex items-center justify-between rounded-md bg-[#eef2ff] px-4 py-2.5"
+              >
+                <span class="text-xs font-bold text-[#0b2f5b]">{{ h.inicio }} - {{ h.fim }}</span>
+                <span class="flex items-center gap-2">
+                  <span v-if="h.especialidade" class="rounded-md bg-[#f6f8fe] px-2 py-0.5 text-[10px] text-slate-600">
+                    {{ h.especialidade }}
+                  </span>
+                  <span
+                    class="rounded-md px-2 py-0.5 text-[10px] font-semibold"
+                    :class="h.ocupado ? 'bg-[#0b2f5b] text-white' : 'bg-emerald-100 text-emerald-800'"
+                  >
+                    {{ h.ocupado ? 'Reservado' : 'Disponível' }}
+                  </span>
+                </span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
         <CalendarioMensal
           v-model:data="dataSelecionada"
           :ano="mesVisivel.ano"
           :mes="mesVisivel.mes"
           :dias-marcados="diasComConsultas"
+          :dias-disponiveis="diasComHorarios"
+          legenda-disponiveis="Com horários cadastrados"
           @mes-anterior="mudarMes(-1)"
           @mes-seguinte="mudarMes(1)"
           @hoje="irParaHoje"
