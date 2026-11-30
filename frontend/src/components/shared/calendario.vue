@@ -6,6 +6,8 @@ const props = defineProps({
   ano: { type: Number, required: true },
   mes: { type: Number, required: true }, // 1-12
   diasMarcados: { type: Array, default: () => [] },
+  diasDisponiveis: { type: Array, default: () => [] },
+  legendaDisponiveis: { type: String, default: '' },
   variante: { type: String, default: 'card' },
 })
 const emit = defineEmits(['update:data', 'mes-anterior', 'mes-seguinte', 'hoje'])
@@ -34,6 +36,8 @@ const selecionado = (c) =>
   props.data.getDate() === c.dia
 
 const marcado = (c) => !c.fora && props.diasMarcados.includes(c.dia)
+
+const disponivel = (c) => !c.fora && props.diasDisponiveis.includes(c.dia)
 
 const selecionar = (c) => {
   if (c.fora) return
@@ -69,9 +73,10 @@ const selecionar = (c) => {
         :class="[
           c.fora ? 'cursor-default text-slate-300' : 'cursor-pointer',
           marcado(c) ? 'bg-[#0b2f5b] font-semibold text-white' : '',
-          !c.fora && !marcado(c) ? 'text-slate-600 hover:bg-slate-100' : '',
+          !marcado(c) && disponivel(c) ? 'bg-[#dbeafe] font-semibold text-[#0b2f5b] hover:bg-[#bfdbfe]' : '',
+          !c.fora && !marcado(c) && !disponivel(c) ? 'text-slate-600 hover:bg-slate-100' : '',
           selecionado(c) ? 'border-[#0b2f5b]! font-semibold' : '',
-          selecionado(c) && !marcado(c) ? 'bg-white text-[#0b2f5b]' : '',
+          selecionado(c) && !marcado(c) && !disponivel(c) ? 'bg-white text-[#0b2f5b]' : '',
         ]"
         @click="selecionar(c)"
       >
@@ -83,6 +88,10 @@ const selecionar = (c) => {
       <li class="flex items-center gap-2">
         <i class="inline-block h-2 w-2 rounded-full bg-[#0b2f5b]" />
         Com consultas marcadas
+      </li>
+      <li v-if="legendaDisponiveis" class="flex items-center gap-2">
+        <i class="inline-block h-2 w-2 rounded-full bg-[#93c5fd]" />
+        {{ legendaDisponiveis }}
       </li>
       <li class="flex items-center gap-2">
         <i class="inline-block h-2 w-2 rounded-full border border-gray-400" />

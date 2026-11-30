@@ -22,8 +22,10 @@ const emit = defineEmits(['bloquear'])
       <li v-for="h in horarios" :key="h.id">
         <button
           type="button"
-          class="flex w-full cursor-pointer items-center justify-between rounded-md bg-[#eef2ff] px-4 py-3 text-left transition hover:bg-[#e3e9fb]"
-          :aria-label="`Bloquear horário ${h.inicio} - ${h.fim}`"
+          :disabled="h.ocupado"
+          class="flex w-full items-center justify-between rounded-md bg-[#eef2ff] px-4 py-3 text-left transition"
+          :class="h.ocupado ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#e3e9fb]'"
+          :aria-label="h.ocupado ? `Horário ${h.inicio} - ${h.fim} reservado` : `Bloquear horário ${h.inicio} - ${h.fim}`"
           @click="emit('bloquear', h)"
         >
           <span class="text-[11px] font-bold text-[#0b2f5b]">{{ h.inicio }} - {{ h.fim }}</span>
@@ -31,7 +33,10 @@ const emit = defineEmits(['bloquear'])
             <span class="rounded-md bg-[#f6f8fe] px-2 py-0.5 text-[10px] text-slate-600">
               {{ h.especialidade }}
             </span>
-            <span class="text-sm leading-none text-gray-500">×</span>
+            <span v-if="h.ocupado" class="rounded-md bg-[#0b2f5b] px-2 py-0.5 text-[10px] font-semibold text-white">
+              Reservado
+            </span>
+            <span v-else class="text-sm leading-none text-gray-500">×</span>
           </span>
         </button>
       </li>

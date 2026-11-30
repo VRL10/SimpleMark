@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
 import AppHeader from '@/components/shared/AppHeader.vue'
@@ -25,11 +25,15 @@ const repeticao = ref(null)
 const sucesso = ref(null)
 const horarios = ref([])
 const diasComConsultas = ref([])
+const diasComHorarios = ref([])
 
 const carregandoHorarios = ref(false)
 const salvandoFaixas = ref(false)
 const erro = ref(null)
 const user = ref(null)
+const pronto = ref(false)
+let seqFaixas = 0
+let seqCalendario = 0
 
 const hhmm = (s) => (s ? s.slice(0, 5) : '')
 const toISODate = (d) =>
@@ -72,6 +76,7 @@ const gerenciarEspecialidades = () => router.push({ name: 'gerenciarContaDoProfi
 
 // ---------- Faixas e horários do dia ----------
 async function carregarFaixas() {
+  const minhaSeq = ++seqFaixas
   const especialidade = especialidades.value.find(
     (item) => String(item.id) === String(especialidadeId.value),
   )
@@ -91,6 +96,7 @@ async function carregarFaixas() {
         data: toISODate(dataSelecionada.value),
       },
     })
+    if (minhaSeq !== seqFaixas) return
     horarios.value = data.map((horario) => ({
       id: horario.id_horario,
       inicio: hhmm(horario.hora_inicio),
@@ -102,39 +108,61 @@ async function carregarFaixas() {
       key: String(horario.id),
       inicio: horario.inicio,
       fim: horario.fim,
+      ocupado: horario.ocupado,
     }))
     erro.value = null
   } catch (e) {
-    erro.value = e.message || 'Não foi possível carregar os horários.'
+    if (minhaSeq === seqFaixas) erro.value = e.message || 'Não foi possível carregar os horários.'
   } finally {
-    carregandoHorarios.value = false
+    if (minhaSeq === seqFaixas) carregandoHorarios.value = false
   }
 }
 
 async function carregarCalendario() {
   if (!user.value?.id_profissional) return
+  const minhaSeq = ++seqCalendario
   try {
     const primeiroDia = new Date(mesVisivel.value.ano, mesVisivel.value.mes - 1, 1)
     const ultimoDia = new Date(mesVisivel.value.ano, mesVisivel.value.mes, 0)
-    const { data } = await api.get(
-      `/api/v1/consultas_profissionais/${user.value.id_profissional}/consultas`,
-      {
+    const dataInicio = toISODate(primeiroDia)
+    const dataFim = toISODate(ultimoDia)
+    const especialidade = especialidades.value.find(
+      (item) => String(item.id) === String(especialidadeId.value),
+    )
+
+    const [{ data: consultas }, respHorarios] = await Promise.all([
+      api.get(`/api/v1/consultas_profissionais/${user.value.id_profissional}/consultas`, {
         params: {
           status: '',
-          data_inicio: toISODate(primeiroDia),
-          data_fim: toISODate(ultimoDia),
+          data_inicio: dataInicio,
+          data_fim: dataFim,
         },
-      },
-    )
+      }),
+      especialidade
+        ? api.get('/profissional/horarios', {
+            params: {
+              id_esp_prof: especialidade.id_esp_prof,
+              data_inicio: dataInicio,
+              data_fim: dataFim,
+            },
+          })
+        : Promise.resolve({ data: [] }),
+    ])
+
+    if (minhaSeq !== seqCalendario) return
+
     diasComConsultas.value = [
       ...new Set(
-        data
+        consultas
           .filter((consulta) => !['cancelada', 'cancelado'].includes(consulta.status))
           .map((consulta) => Number(consulta.data.slice(8, 10))),
       ),
     ]
+    diasComHorarios.value = [
+      ...new Set(respHorarios.data.map((horario) => Number(horario.data_consulta.slice(8, 10)))),
+    ]
   } catch (e) {
-    erro.value = e.message || 'Não foi possível carregar o calendário.'
+    if (minhaSeq === seqCalendario) erro.value = e.message || 'Não foi possível carregar o calendário.'
   }
 }
 
@@ -174,57 +202,81 @@ async function salvarFaixas() {
   const esp = especialidades.value.find(
     (item) => String(item.id) === String(especialidadeId.value),
   )
-  if (!esp) return
+  if (!esp) {
+    erro.value = 'Nenhuma especialidade vinculada para cadastrar horários.'
+    return
+  }
 
+  erro.value = null
   sucesso.value = null
+
+  if (faixas.value.some((f) => (f.inicio && !f.fim) || (!f.inicio && f.fim))) {
+    erro.value = 'Preencha o horário de início e término de todas as faixas.'
+    return
+  }
+
+  const porId = new Map(horarios.value.map((horario) => [String(horario.id), horario]))
   const preenchidas = faixas.value.filter((f) => f.inicio && f.fim)
-  if (preenchidas.some((f) => f.inicio >= f.fim)) {
+  const existentes = preenchidas.filter((faixa) => porId.has(faixa.key))
+  const novos = preenchidas.filter((faixa) => !porId.has(faixa.key))
+  const removidos = horarios.value.filter(
+    (horario) => !faixas.value.some((faixa) => faixa.key === String(horario.id)),
+  )
+  const alterados = existentes.filter((faixa) => {
+    const anterior = porId.get(faixa.key)
+    return faixa.inicio !== anterior.inicio || faixa.fim !== anterior.fim
+  })
+
+  if ([...novos, ...alterados].some((f) => f.inicio >= f.fim)) {
     erro.value = 'O horário final deve ser depois do horário inicial.'
     return
   }
 
-  // Faixas novas vão para o dia selecionado ou para todos os dias da repetição semanal
-  const datasNovas = repeticao.value
-    ? datasDaRepeticao(dataSelecionada.value, repeticao.value)
-    : [toISODate(dataSelecionada.value)]
-  if (typeof datasNovas === 'string') {
-    erro.value = datasNovas
+  if (!removidos.length && !alterados.length && !novos.length) {
+    if (faixas.value.some((f) => !f.inicio && !f.fim)) {
+      erro.value = 'Preencha o horário de início e término antes de confirmar.'
+    } else if (!faixas.value.length && !horarios.value.length) {
+      erro.value = 'Adicione um horário antes de confirmar.'
+    } else {
+      erro.value = 'Nenhuma alteração para salvar.'
+    }
     return
+  }
+
+  if (alterados.some((f) => porId.get(f.key).ocupado) || removidos.some((horario) => horario.ocupado)) {
+    erro.value = 'Horários já reservados não podem ser alterados ou removidos.'
+    await carregarFaixas()
+    return
+  }
+
+  // Faixas novas vão para o dia selecionado ou para todos os dias da repetição semanal
+  let datasNovas = [toISODate(dataSelecionada.value)]
+  if (novos.length) {
+    datasNovas = repeticao.value
+      ? datasDaRepeticao(dataSelecionada.value, repeticao.value)
+      : [toISODate(dataSelecionada.value)]
+    if (typeof datasNovas === 'string') {
+      erro.value = datasNovas
+      return
+    }
   }
 
   salvandoFaixas.value = true
   try {
-    const porId = new Map(horarios.value.map((horario) => [String(horario.id), horario]))
-    const existentes = preenchidas.filter((faixa) => porId.has(faixa.key))
-    const novos = preenchidas.filter((faixa) => !porId.has(faixa.key))
-    const removidos = horarios.value.filter(
-      (horario) => !preenchidas.some((faixa) => faixa.key === String(horario.id)),
-    )
-
-    const alterandoHorarioOcupado = existentes.some((faixa) => {
-      const anterior = porId.get(faixa.key)
-      return anterior.ocupado && (faixa.inicio !== anterior.inicio || faixa.fim !== anterior.fim)
-    })
-    if (alterandoHorarioOcupado || removidos.some((horario) => horario.ocupado)) {
-      erro.value = 'Horários já reservados não podem ser alterados ou removidos.'
-      await carregarFaixas()
-      return
-    }
-
     for (const horario of removidos) {
       await api.delete(`/profissional/horarios/${horario.id}`)
     }
-    for (const faixa of existentes) {
+    for (const faixa of alterados) {
       const anterior = porId.get(faixa.key)
-      if (faixa.inicio !== anterior.inicio || faixa.fim !== anterior.fim) {
-        await api.put(`/profissional/horarios/${anterior.id}`, {
-          hora_inicio: faixa.inicio,
-          hora_fim: faixa.fim,
-        })
-      }
+      await api.put(`/profissional/horarios/${anterior.id}`, {
+        hora_inicio: faixa.inicio,
+        hora_fim: faixa.fim,
+      })
     }
+
+    let criados = 0
     if (novos.length) {
-      await api.post('/profissional/horarios', {
+      const { data: resposta } = await api.post('/profissional/horarios', {
         id_esp_prof: esp.id_esp_prof,
         datas: datasNovas,
         lista_horarios: novos.map((faixa) => ({
@@ -232,10 +284,18 @@ async function salvarFaixas() {
           hora_fim: faixa.fim,
         })),
       })
-      if (datasNovas.length > 1) sucesso.value = `Horário adicionado em ${datasNovas.length} dias.`
+      criados = resposta?.criados ?? novos.length
     }
 
     erro.value = null
+    if (novos.length && criados === 0 && !removidos.length && !alterados.length) {
+      erro.value = 'Esse horário já está cadastrado para as datas selecionadas.'
+    } else if (novos.length && datasNovas.length > 1) {
+      sucesso.value = `Horário adicionado em ${datasNovas.length} dias.`
+    } else {
+      sucesso.value = 'Horário salvo com sucesso!'
+    }
+
     await Promise.all([carregarFaixas(), carregarCalendario()])
   } catch (e) {
     erro.value = e.message || 'Não foi possível salvar as faixas de horário.'
@@ -253,7 +313,8 @@ async function bloquearHorario(h) {
   try {
     await api.delete(`/profissional/horarios/${h.id}`)
     erro.value = null
-    await carregarFaixas()
+    sucesso.value = 'Horário removido com sucesso!'
+    await Promise.all([carregarFaixas(), carregarCalendario()])
   } catch (e) {
     erro.value = e.message || 'Não foi possível bloquear o horário.'
   }
@@ -274,11 +335,27 @@ function irParaHoje() {
   dataSelecionada.value = h
 }
 
-watch(dataSelecionada, () => {
+watch(dataSelecionada, (nova) => {
+  if (!pronto.value) return
+  erro.value = null
+  sucesso.value = null
+  const ano = nova.getFullYear()
+  const mes = nova.getMonth() + 1
+  if (mesVisivel.value.ano !== ano || mesVisivel.value.mes !== mes) {
+    mesVisivel.value = { ano, mes }
+  }
   carregarFaixas()
 })
-watch(especialidadeId, carregarFaixas)
-watch(mesVisivel, carregarCalendario)
+watch(especialidadeId, () => {
+  if (!pronto.value) return
+  erro.value = null
+  sucesso.value = null
+  Promise.all([carregarFaixas(), carregarCalendario()])
+})
+watch(mesVisivel, () => {
+  if (!pronto.value) return
+  carregarCalendario()
+})
 
 
 onMounted(async () => {
@@ -289,6 +366,8 @@ onMounted(async () => {
     }
     user.value = { ...data, name: data.nome, role: 'Profissional' }
     await carregarEspecialidades()
+    await nextTick()
+    pronto.value = true
     await Promise.all([carregarFaixas(), carregarCalendario()])
   } catch (e) {
     erro.value = e.message || 'Não foi possível carregar o perfil.'
@@ -306,8 +385,12 @@ onMounted(async () => {
         Configuração de Agenda e Consultas
       </h1>
 
-      <p v-if="erro" class="text-sm text-red-700">{{ erro }}</p>
-      <p v-if="sucesso" class="text-sm text-emerald-700">{{ sucesso }}</p>
+      <p v-if="erro" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
+        {{ erro }}
+      </p>
+      <p v-if="sucesso" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        {{ sucesso }}
+      </p>
 
       <CardEspecialidadeValor
         v-model:especialidade-id="especialidadeId"
@@ -339,6 +422,12 @@ onMounted(async () => {
             :salvando="salvandoFaixas"
             @salvar="salvarFaixas"
           />
+          <p v-if="erro" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+            {{ erro }}
+          </p>
+          <p v-if="sucesso" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+            {{ sucesso }}
+          </p>
           <HorariosAgendados
             :horarios="horarios"
             :carregando="carregandoHorarios"
@@ -352,6 +441,8 @@ onMounted(async () => {
           :ano="mesVisivel.ano"
           :mes="mesVisivel.mes"
           :dias-marcados="diasComConsultas"
+          :dias-disponiveis="diasComHorarios"
+          legenda-disponiveis="Com horários cadastrados"
           @mes-anterior="mudarMes(-1)"
           @mes-seguinte="mudarMes(1)"
           @hoje="irParaHoje"

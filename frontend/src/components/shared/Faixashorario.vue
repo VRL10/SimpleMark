@@ -57,15 +57,20 @@ function alternarDia(dia) {
     : [...diasSemana.value, dia]
 }
 
+let proximoId = 0
+
 function adicionar() {
-  faixas.value = [...faixas.value, { key: `novo-${Date.now()}`, inicio: '', fim: '' }]
+  proximoId += 1
+  faixas.value = [...faixas.value, { key: `novo-${Date.now()}-${proximoId}`, inicio: '', fim: '' }]
 }
 
 function remover(i) {
+  if (faixas.value[i]?.ocupado) return
   faixas.value = faixas.value.filter((_, idx) => idx !== i)
 }
 
 function atualizar(i, campo, valor) {
+  if (faixas.value[i]?.[campo] === valor) return
   faixas.value = faixas.value.map((f, idx) => (idx === i ? { ...f, [campo]: valor } : f))
 }
 </script>
@@ -132,20 +137,31 @@ function atualizar(i, campo, valor) {
         <input
           type="time"
           :value="f.inicio"
+          :disabled="Boolean(f.ocupado)"
           aria-label="Início"
-          class="w-28 rounded-md border border-[#dfe5f1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0b2f5b] outline-none focus:ring-2 focus:ring-[#0b2f5b]/30"
+          class="w-28 rounded-md border border-[#dfe5f1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0b2f5b] outline-none focus:ring-2 focus:ring-[#0b2f5b]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-gray-400"
+          @input="atualizar(i, 'inicio', $event.target.value)"
           @change="atualizar(i, 'inicio', $event.target.value)"
         />
         <span class="text-[11px] text-gray-500">até</span>
         <input
           type="time"
           :value="f.fim"
+          :disabled="Boolean(f.ocupado)"
           aria-label="Fim"
-          class="w-28 rounded-md border border-[#dfe5f1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0b2f5b] outline-none focus:ring-2 focus:ring-[#0b2f5b]/30"
+          class="w-28 rounded-md border border-[#dfe5f1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0b2f5b] outline-none focus:ring-2 focus:ring-[#0b2f5b]/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-gray-400"
+          @input="atualizar(i, 'fim', $event.target.value)"
           @change="atualizar(i, 'fim', $event.target.value)"
         />
 
+        <span
+          v-if="f.ocupado"
+          class="rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-[#0b2f5b]"
+        >
+          Reservado
+        </span>
         <button
+          v-else
           type="button"
           class="cursor-pointer p-1 text-red-500 hover:text-red-700"
           aria-label="Remover faixa de horário"
@@ -168,7 +184,7 @@ function atualizar(i, campo, valor) {
 
     <button
       type="button"
-      class="mt-3 flex w-full cursor-pointer items-center justify-center rounded-lg bg-[#0b2f5b] py-3 text-xs font-semibold text-white transition hover:bg-[#174477] disabled:cursor-not-allowed disabled:opacity-60"
+      class="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0b2f5b] py-3 text-xs font-semibold text-white transition hover:bg-[#174477] disabled:cursor-not-allowed disabled:opacity-60"
       :disabled="salvando"
       @click="emit('salvar')"
     >

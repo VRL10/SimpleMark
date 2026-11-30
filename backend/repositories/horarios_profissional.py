@@ -4,19 +4,27 @@ from models.models import DataHorario
 from typing import Optional
 from datetime import date, time
 
-def listar(db, id_esp_prof: int, data_consulta: Optional[date] = None):
+def listar(
+    db,
+    id_esp_prof: int,
+    data_consulta: Optional[date] = None,
+    data_inicio: Optional[date] = None,
+    data_fim: Optional[date] = None,
+):
     
-    """Horários do vínculo, opcionalmente só de uma data.
+    """Horários do vínculo, opcionalmente filtrados por data exata ou período.
 
     Se id_esp_prof for None, não filtra por vínculo e devolve todos os horários.
 
     Args:
         db (Session): Sessão do banco de dados.
         id_esp_prof (int): Id do vínculo profissional-especialidade, ou None.
-        data_consulta (Optional[date]): Data dos horários; None não filtra.
+        data_consulta (Optional[date]): Data exata dos horários; None não filtra.
+        data_inicio (Optional[date]): Data inicial do período (inclusive).
+        data_fim (Optional[date]): Data final do período (inclusive).
 
     Returns:
-        list[DataHorario]: Horários encontrados.
+        list[DataHorario]: Horários encontrados ordenados por data e hora de início.
     """
     
     
@@ -25,7 +33,11 @@ def listar(db, id_esp_prof: int, data_consulta: Optional[date] = None):
         query = query.filter(DataHorario.id_esp_prof == id_esp_prof)
     if data_consulta is not None:
         query = query.filter(DataHorario.data_consulta == data_consulta)
-    return query.all()
+    if data_inicio is not None:
+        query = query.filter(DataHorario.data_consulta >= data_inicio)
+    if data_fim is not None:
+        query = query.filter(DataHorario.data_consulta <= data_fim)
+    return query.order_by(DataHorario.data_consulta.asc(), DataHorario.hora_inicio.asc()).all()
 
 def buscar_por_id(db, id_horario: int):
     """Horário pelo id, ou None se não existir.
