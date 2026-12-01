@@ -66,7 +66,9 @@ class ServicoAdministracao:
             if item.id_usuario not in banidos
         ]
         pacientes = [
-            PacienteIdResposta.de_paciente(item)
+            PacienteIdResposta.de_paciente(
+                item, inativado_admin=item.id_usuario in inativados
+            )
             for item in self.repo.listar_pacientes()
             if item.id_usuario not in banidos
         ]
@@ -150,6 +152,32 @@ class ServicoAdministracao:
             usuario=paciente.usuario,
             admin=admin,
             acao="inativar_paciente",
+            alvo_tipo="paciente",
+            alvo_id=id_paciente,
+        )
+
+    def ativar_profissional(self, id_profissional: int, admin: Usuario) -> None:
+        """Ativa novamente um profissional inativado pelo administrador."""
+        profissional = self.repo.buscar_profissional(id_profissional)
+        if profissional is None:
+            raise ErroNegocio("Não encontramos este profissional de saúde.", 404)
+        self._ativar(
+            usuario=profissional.usuario,
+            admin=admin,
+            acao="ativar_profissional",
+            alvo_tipo="profissional",
+            alvo_id=id_profissional,
+        )
+
+    def ativar_paciente(self, id_paciente: int, admin: Usuario) -> None:
+        """Ativa novamente um paciente inativado pelo administrador."""
+        paciente = self.repo.buscar_paciente(id_paciente)
+        if paciente is None:
+            raise ErroNegocio("Não encontramos este paciente.", 404)
+        self._ativar(
+            usuario=paciente.usuario,
+            admin=admin,
+            acao="ativar_paciente",
             alvo_tipo="paciente",
             alvo_id=id_paciente,
         )
@@ -279,6 +307,10 @@ class ServicoAdministracao:
             raise ErroNegocio("Esta conta já está inativa.", 409)
 
         agora = agora_utc()
+        if usuario.profissional is not None:
+            status_anterior = "ativo" if usuario.status else "pendente"
+        else:
+            status_anterior = "ativo" if usuario.status else "inativo"
         usuario.status = False
         self.repo.encerrar_sessoes(usuario.id, agora)
         self._registrar_log(
@@ -287,7 +319,40 @@ class ServicoAdministracao:
             alvo_tipo=alvo_tipo,
             alvo_id=alvo_id,
             id_usuario_alvo=usuario.id,
-            detalhe="Conta inativada pelo administrador.",
+            detalhe=f"Conta inativada pelo administrador. Status anterior: {status_anterior}.",
+        )
+        self.db.commit()
+
+    def _ativar(
+        self,
+        usuario: Usuario,
+        admin: Usuario,
+        acao: str,
+        alvo_tipo: str,
+        alvo_id: int,
+    ) -> None:
+        """Ativa a conta e encerra o estado de inativação administrativa."""
+        if self.repo.esta_banido(usuario.id):
+            raise ErroNegocio("Esta conta está banida e não pode ser ativada.", 409)
+
+        ultima_acao = self.repo.ultima_acao_inativacao(usuario.id)
+        if ultima_acao is None or not ultima_acao.acao.startswith("inativar_"):
+            raise ErroNegocio("Esta conta não está inativa por ação administrativa.", 409)
+
+        if usuario.profissional is None:
+            usuario.status = True
+        elif "Status anterior: ativo." in (ultima_acao.detalhe or ""):
+            usuario.status = True
+        else:
+            usuario.status = False
+
+        self._registrar_log(
+            admin=admin,
+            acao=acao,
+            alvo_tipo=alvo_tipo,
+            alvo_id=alvo_id,
+            id_usuario_alvo=usuario.id,
+            detalhe="Conta ativada pelo administrador.",
         )
         self.db.commit()
 

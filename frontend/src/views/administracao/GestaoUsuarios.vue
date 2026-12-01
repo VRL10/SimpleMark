@@ -13,7 +13,7 @@ const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
 const removing = ref(false)
-const deactivating = ref(false)
+const changingStatus = ref(false)
 
 const visibleUsers = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -64,6 +64,7 @@ function mapUser(item, tipo) {
     cpf: item.cpf,
     cpfFormatado: formatarCpf(item.cpf),
     telefone: formatarTelefone(item.telefone),
+    inativadoAdmin: item.inativado_admin ?? false,
     role: tipo === 'profissional' ? 'Profissional' : 'Paciente',
     roleKey: tipo,
     status: item.status,
@@ -113,20 +114,21 @@ async function deleteUser() {
   }
 }
 
-async function deactivateUser() {
-  if (!selected.value || selected.value.status === 'inativo') return
-  deactivating.value = true
+async function changeUserStatus() {
+  if (!selected.value) return
+  const ativar = selected.value.inativadoAdmin
+  changingStatus.value = true
   actionError.value = ''
   try {
     const recurso = selected.value.type === 'profissional' ? 'profissionais' : 'pacientes'
     await adminApi.post(
-      `/api/v1/administracao/${recurso}/${selected.value.id}/inativar`,
+      `/api/v1/administracao/${recurso}/${selected.value.id}/${ativar ? 'ativar' : 'inativar'}`,
     )
     await loadUsers()
   } catch (err) {
-    actionError.value = err.message || 'Não foi possível inativar a conta.'
+    actionError.value = err.message || `Não foi possível ${ativar ? 'ativar' : 'inativar'} a conta.`
   } finally {
-    deactivating.value = false
+    changingStatus.value = false
   }
 }
 
@@ -373,10 +375,18 @@ onMounted(loadUsers)
           </div>
           <button
             class="rounded-md bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="deactivating || selected.status === 'inativo'"
-            @click="deactivateUser"
+            :disabled="changingStatus"
+            @click="changeUserStatus"
           >
-            {{ deactivating ? 'Inativando...' : selected.status === 'inativo' ? 'Conta Inativa' : 'Inativar Conta do Usuário' }}
+            {{
+              changingStatus
+                ? selected.inativadoAdmin
+                  ? 'Ativando...'
+                  : 'Inativando...'
+                : selected.inativadoAdmin
+                  ? 'Ativar'
+                  : 'Inativar Conta do Usuário'
+            }}
           </button>
         </div>
         <p v-if="actionError" class="mx-5 mb-5 text-xs text-red-700">{{ actionError }}</p>

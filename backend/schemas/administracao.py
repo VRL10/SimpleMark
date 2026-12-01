@@ -38,6 +38,7 @@ class ProfissionalIdResposta(BaseModel):
     cpf: str
     telefone: str
     status: StatusConta
+    inativado_admin: bool = False
 
     @classmethod
     def de_profissional(
@@ -60,6 +61,7 @@ class ProfissionalIdResposta(BaseModel):
             cpf=usuario.cpf,
             telefone=usuario.telefone,
             status="inativo" if inativo else "ativo" if usuario.status else "pendente",
+            inativado_admin=inativo,
         )
 
 
@@ -76,9 +78,12 @@ class PacienteIdResposta(BaseModel):
     cpf: str
     telefone: str
     status: StatusConta
+    inativado_admin: bool = False
 
     @classmethod
-    def de_paciente(cls, paciente: Paciente) -> "PacienteIdResposta":
+    def de_paciente(
+        cls, paciente: Paciente, inativado_admin: bool = False
+    ) -> "PacienteIdResposta":
         """Monta a resposta a partir do modelo, com os dados do usuário.
 
         Args:
@@ -96,6 +101,7 @@ class PacienteIdResposta(BaseModel):
             cpf=usuario.cpf,
             telefone=usuario.telefone,
             status="ativo" if usuario.status else "inativo",
+            inativado_admin=inativado_admin,
         )
 
 
