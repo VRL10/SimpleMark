@@ -219,6 +219,48 @@ def inativar_paciente(
     return MensagemResposta(mensagem="O paciente foi inativado.")
 
 
+@router.post(
+    "/profissionais/{id_profissional}/ativar",
+    response_model=MensagemResposta,
+    summary="Ativar profissional",
+    responses={
+        401: {"model": MensagemResposta},
+        403: {"model": MensagemResposta},
+        404: {"model": MensagemResposta},
+        409: {"model": MensagemResposta},
+    },
+)
+def ativar_profissional(
+    id_profissional: int,
+    administracao: ServicoAdministracaoDep,
+    admin: AdministradorAtual,
+) -> MensagemResposta:
+    """Ativa novamente o profissional e registra a ação."""
+    administracao.ativar_profissional(id_profissional, admin)
+    return MensagemResposta(mensagem="O profissional foi ativado.")
+
+
+@router.post(
+    "/pacientes/{id_paciente}/ativar",
+    response_model=MensagemResposta,
+    summary="Ativar paciente",
+    responses={
+        401: {"model": MensagemResposta},
+        403: {"model": MensagemResposta},
+        404: {"model": MensagemResposta},
+        409: {"model": MensagemResposta},
+    },
+)
+def ativar_paciente(
+    id_paciente: int,
+    administracao: ServicoAdministracaoDep,
+    admin: AdministradorAtual,
+) -> MensagemResposta:
+    """Ativa novamente o paciente e registra a ação."""
+    administracao.ativar_paciente(id_paciente, admin)
+    return MensagemResposta(mensagem="O paciente foi ativado.")
+
+
 @router.get(
     "/logs",
     response_model=list[LogAcaoResposta],

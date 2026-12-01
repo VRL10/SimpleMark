@@ -91,11 +91,29 @@ def test_inativar_paciente_encerra_sessao_e_mantem_conta_listada(
     lista = client_admin.get("/api/v1/administracao/usuarios/ids").json()
     registro = next(item for item in lista["pacientes"] if item["id_paciente"] == paciente.id_paciente)
     assert registro["status"] == "inativo"
+    assert registro["inativado_admin"] is True
 
     repetida = client_admin.post(
         f"/api/v1/administracao/pacientes/{paciente.id_paciente}/inativar"
     )
     assert repetida.status_code == 409
+
+    ativar = client_admin.post(
+        f"/api/v1/administracao/pacientes/{paciente.id_paciente}/ativar"
+    )
+    assert ativar.status_code == 200, ativar.text
+    db.refresh(paciente.usuario)
+    assert paciente.usuario.status is True
+
+    lista = client_admin.get("/api/v1/administracao/usuarios/ids").json()
+    registro = next(item for item in lista["pacientes"] if item["id_paciente"] == paciente.id_paciente)
+    assert registro["status"] == "ativo"
+    assert registro["inativado_admin"] is False
+
+    ativar_novamente = client_admin.post(
+        f"/api/v1/administracao/pacientes/{paciente.id_paciente}/ativar"
+    )
+    assert ativar_novamente.status_code == 409
 
 
 def test_inativar_profissional_nao_deixa_pendente_para_validacao(
@@ -117,6 +135,7 @@ def test_inativar_profissional_nao_deixa_pendente_para_validacao(
         if item["id_profissional"] == profissional.id_profissional
     )
     assert registro["status"] == "inativo"
+    assert registro["inativado_admin"] is True
 
     pendentes = client_admin.get("/api/v1/administracao/profissionais/pendentes")
     assert pendentes.status_code == 200, pendentes.text
@@ -129,3 +148,48 @@ def test_inativar_profissional_nao_deixa_pendente_para_validacao(
         f"/api/v1/administracao/profissionais/{profissional.id_profissional}/validar"
     )
     assert validar.status_code == 409
+
+    ativar = client_admin.post(
+        f"/api/v1/administracao/profissionais/{profissional.id_profissional}/ativar"
+    )
+    assert ativar.status_code == 200, ativar.text
+    db.refresh(profissional.usuario)
+    assert profissional.usuario.status is True
+
+    lista = client_admin.get("/api/v1/administracao/usuarios/ids").json()
+    registro = next(
+        item
+        for item in lista["profissionais"]
+        if item["id_profissional"] == profissional.id_profissional
+    )
+    assert registro["status"] == "ativo"
+    assert registro["inativado_admin"] is False
+
+
+def test_reativar_profissional_pendente_nao_aprova_cadastro(
+    client_admin, app, db, cenario
+):
+    admin = _criar_admin(db)
+    app.dependency_overrides[administrador_atual] = lambda: admin
+    profissional = cenario["profissionais"][2]
+    profissional.usuario.status = False
+    db.commit()
+
+    inativar = client_admin.post(
+        f"/api/v1/administracao/profissionais/{profissional.id_profissional}/inativar"
+    )
+    assert inativar.status_code == 200, inativar.text
+
+    ativar = client_admin.post(
+        f"/api/v1/administracao/profissionais/{profissional.id_profissional}/ativar"
+    )
+    assert ativar.status_code == 200, ativar.text
+    db.refresh(profissional.usuario)
+    assert profissional.usuario.status is False
+
+    pendentes = client_admin.get("/api/v1/administracao/profissionais/pendentes")
+    assert pendentes.status_code == 200, pendentes.text
+    assert any(
+        item["id_profissional"] == profissional.id_profissional
+        for item in pendentes.json()
+    )

@@ -10,6 +10,13 @@ from models.acesso import SessaoLogin
 from models.administracao import Banimento, LogAcaoAdministrador
 from models.models import Paciente, Profissional
 
+ACOES_ESTADO_INATIVACAO = (
+    "inativar_paciente",
+    "inativar_profissional",
+    "ativar_paciente",
+    "ativar_profissional",
+)
+
 
 class RepositorioAdministracao:
     """Consultas da área administrativa. Não aplica regra de negócio."""
@@ -33,23 +40,36 @@ class RepositorioAdministracao:
 
     def ids_usuarios_inativados(self) -> set[uuid.UUID]:
         """Ids de usuários com ação administrativa de inativação registrada."""
-        consulta = select(LogAcaoAdministrador.id_usuario_alvo).where(
-            LogAcaoAdministrador.acao.in_(("inativar_paciente", "inativar_profissional")),
-            LogAcaoAdministrador.id_usuario_alvo.is_not(None),
+        consulta = (
+            select(LogAcaoAdministrador.id_usuario_alvo, LogAcaoAdministrador.acao)
+            .where(
+                LogAcaoAdministrador.acao.in_(ACOES_ESTADO_INATIVACAO),
+                LogAcaoAdministrador.id_usuario_alvo.is_not(None),
+            )
+            .order_by(LogAcaoAdministrador.id_log)
         )
-        return set(self.db.scalars(consulta).all())
+        estado_atual = {}
+        for id_usuario, acao in self.db.execute(consulta):
+            estado_atual[id_usuario] = acao.startswith("inativar_")
+        return {id_usuario for id_usuario, inativado in estado_atual.items() if inativado}
 
     def esta_inativado(self, id_usuario: uuid.UUID) -> bool:
         """Indica se o usuário tem uma inativação administrativa registrada."""
+        acao = self.ultima_acao_inativacao(id_usuario)
+        return acao is not None and acao.acao.startswith("inativar_")
+
+    def ultima_acao_inativacao(self, id_usuario: uuid.UUID) -> LogAcaoAdministrador | None:
+        """Ação mais recente de inativação ou ativação administrativa do usuário."""
         consulta = (
-            select(LogAcaoAdministrador.id_log)
+            select(LogAcaoAdministrador)
             .where(
                 LogAcaoAdministrador.id_usuario_alvo == id_usuario,
-                LogAcaoAdministrador.acao.in_(("inativar_paciente", "inativar_profissional")),
+                LogAcaoAdministrador.acao.in_(ACOES_ESTADO_INATIVACAO),
             )
+            .order_by(LogAcaoAdministrador.id_log.desc())
             .limit(1)
         )
-        return self.db.scalar(consulta) is not None
+        return self.db.scalar(consulta)
 
     def esta_banido(self, id_usuario: uuid.UUID) -> bool:
         """Indica se o usuário tem banimento registrado.
