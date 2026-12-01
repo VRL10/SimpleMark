@@ -15,7 +15,7 @@ const CHAVE = 'simplemark.auth'
 
 // Área inicial de cada perfil, logo depois do login
 export const ROTA_INICIAL_PERFIL = {
-  paciente: { name: 'meusAgendamentos' },
+  paciente: { name: 'home' },
   profissional: { name: 'dashboardDoProfissional' },
   administrador: { name: 'gestaoDeUsuarios' },
 }
@@ -182,8 +182,8 @@ export const useAuthStore = defineStore('auth', () => {
     validadaEm = Date.now()
     salvarSessao({ token: token.value, usuario: usuario.value }, lembrar)
 
-    // Volta para a página protegida que pediu o login, se for da área deste perfil
-    return redirecionar || rotaInicial.value
+    // Pacientes sempre começam na home; outros perfis voltam para a rota protegida.
+    return perfilEsperado === 'paciente' ? rotaInicial.value : redirecionar || rotaInicial.value
   }
 
   /** Atualiza os dados da conta logada (ex.: nome e e-mail editados em Minha Conta). */
