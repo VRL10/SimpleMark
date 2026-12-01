@@ -17,8 +17,9 @@ import AccountActionCard from './AccountActionCard.vue'
  *   @excluir    confirmou "Excluir Conta" (com "Estou Ciente" marcado)
  *   O componente não chama a API: a página decide o que fazer em cada evento.
  */
-defineProps({
+const props = defineProps({
   title: { type: String, default: 'Desativar ou Excluir Conta' },
+  disableDelete: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['desativar', 'excluir'])
@@ -58,7 +59,11 @@ const icons = {
       :badge-icon="icons.warningSolid"
       button-label="Excluir Conta"
       :button-icon="icons.trash"
+      :disabled="props.disableDelete"
       @confirm="emit('excluir')"
     />
+    <p v-if="props.disableDelete" class="-mt-4 text-sm text-gray-500" role="note">
+      A exclusão da conta não está disponível para administradores.
+    </p>
   </section>
 </template>

@@ -18,12 +18,12 @@ import FormCardSeguranca from '@/components/shared/FormCardSeguranca.vue'
 import FormCardExcluirConta from '@/components/shared/FormCardExcluirConta.vue'
 import ProfessionalManagement from '@/components/profissional/ProfessionalManagement.vue'
 
-// 'paciente' | 'profissional'
+// 'paciente' | 'profissional' | 'administrador'
 const props = defineProps({
   role: {
     type: String,
     default: 'paciente',
-    validator: (v) => ['paciente', 'profissional'].includes(v),
+    validator: (v) => ['paciente', 'profissional', 'administrador'].includes(v),
   },
 })
 
@@ -32,7 +32,10 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const isProfissional = computed(() => props.role === 'profissional')
-const roleLabel = computed(() => (isProfissional.value ? 'Profissional' : 'Paciente'))
+const isAdministrador = computed(() => props.role === 'administrador')
+const roleLabel = computed(() =>
+  isProfissional.value ? 'Profissional' : isAdministrador.value ? 'Administrador' : 'Paciente',
+)
 const idUsuario = computed(() => auth.usuario?.id)
 
 // Aba inicial pode vir da URL (?aba=perfil), ex.: botão "Gerenciar especialidades" da agenda
@@ -280,6 +283,7 @@ async function desativarConta() {
 }
 
 async function excluirConta() {
+  if (isAdministrador.value) return
   const ok = await executar(() => perfil.excluirUsuario(idUsuario.value, props.role))
   if (ok) encerrarSessaoLocal()
 }
@@ -321,6 +325,7 @@ async function excluirConta() {
 
       <FormCardExcluirConta
         v-else-if="aba === 'excluir'"
+        :disable-delete="isAdministrador"
         @desativar="desativarConta"
         @excluir="excluirConta"
       />

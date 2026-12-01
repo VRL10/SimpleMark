@@ -227,6 +227,12 @@ const router = createRouter({
       path: '/administracao',
       children: [
         {
+          path: 'conta',
+          name: 'gerenciarContaDoAdministrador',
+          component: () => import('@/views/shared/GerenciarConta.vue'),
+          props: { role: 'administrador' },
+        },
+        {
           path: 'usuarios',
           name: 'gestaoDeUsuarios',
           component: () => import('@/views/administracao/GestaoUsuarios.vue'),

@@ -3,7 +3,7 @@ import AppHeader from '@/components/shared/AppHeader.vue'
 import BackLink from '@/components/shared/BackLink.vue'
 import PerfilConta from '@/layouts/shared/PerfilConta.vue'
 
-// 'paciente' | 'profissional' (vem da rota)
+// 'paciente' | 'profissional' | 'administrador' (vem da rota)
 defineProps({
   role: {
     type: String,

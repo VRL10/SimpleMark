@@ -26,6 +26,11 @@ function hideMenu() {
   }, 150)
 }
 
+function minhaConta() {
+  menuOpen.value = false
+  router.push({ name: 'gerenciarContaDoAdministrador' })
+}
+
 // Encerra a sessão no servidor e no navegador antes de sair da área restrita
 async function logout() {
   hideMenu()
@@ -156,7 +161,7 @@ async function logout() {
                   type="button"
                   role="menuitem"
                   class="flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-left text-[15px] text-gray-800 transition-colors hover:bg-[#f3f6fb]"
-                  @click="menuOpen = false"
+                  @click="minhaConta"
                 >
                   <svg
                     class="size-5"
