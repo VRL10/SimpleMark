@@ -31,6 +31,26 @@ class RepositorioAdministracao:
         consulta = select(Banimento.id_usuario)
         return set(self.db.scalars(consulta).all())
 
+    def ids_usuarios_inativados(self) -> set[uuid.UUID]:
+        """Ids de usuários com ação administrativa de inativação registrada."""
+        consulta = select(LogAcaoAdministrador.id_usuario_alvo).where(
+            LogAcaoAdministrador.acao.in_(("inativar_paciente", "inativar_profissional")),
+            LogAcaoAdministrador.id_usuario_alvo.is_not(None),
+        )
+        return set(self.db.scalars(consulta).all())
+
+    def esta_inativado(self, id_usuario: uuid.UUID) -> bool:
+        """Indica se o usuário tem uma inativação administrativa registrada."""
+        consulta = (
+            select(LogAcaoAdministrador.id_log)
+            .where(
+                LogAcaoAdministrador.id_usuario_alvo == id_usuario,
+                LogAcaoAdministrador.acao.in_(("inativar_paciente", "inativar_profissional")),
+            )
+            .limit(1)
+        )
+        return self.db.scalar(consulta) is not None
+
     def esta_banido(self, id_usuario: uuid.UUID) -> bool:
         """Indica se o usuário tem banimento registrado.
 

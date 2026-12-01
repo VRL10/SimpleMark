@@ -197,6 +197,9 @@ class ServicoAutenticacao:
         if RepositorioAdministracao(self.db).esta_banido(usuario.id):
             raise ErroNegocio("Esta conta foi banida pelo administrador.", 403)
 
+        if RepositorioAdministracao(self.db).esta_inativado(usuario.id):
+            raise ErroNegocio("Esta conta foi inativada pelo administrador.", 403)
+
         if not usuario.status:
             if usuario.profissional is not None:
                 raise ErroNegocio(

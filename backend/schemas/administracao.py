@@ -28,7 +28,7 @@ StatusConta = Literal["ativo", "pendente", "inativo"]
 class ProfissionalIdResposta(BaseModel):
     """Identificadores, dados de contato e situação da conta de um profissional.
 
-    status: "ativo" (validado) ou "pendente" (aguardando validação do administrador).
+    status: "ativo", "pendente" ou "inativo" após ação administrativa.
     """
 
     id_profissional: int
@@ -40,14 +40,16 @@ class ProfissionalIdResposta(BaseModel):
     status: StatusConta
 
     @classmethod
-    def de_profissional(cls, profissional: Profissional) -> "ProfissionalIdResposta":
+    def de_profissional(
+        cls, profissional: Profissional, inativo: bool = False
+    ) -> "ProfissionalIdResposta":
         """Monta a resposta a partir do modelo, com os dados do usuário.
 
         Args:
             profissional (Profissional): Profissional com o usuário carregado.
 
         Returns:
-            ProfissionalIdResposta: Resposta com status ``"ativo"`` ou ``"pendente"``.
+            ProfissionalIdResposta: Resposta com o status atual da conta.
         """
         usuario = profissional.usuario
         return cls(
@@ -57,7 +59,7 @@ class ProfissionalIdResposta(BaseModel):
             email=usuario.email,
             cpf=usuario.cpf,
             telefone=usuario.telefone,
-            status="ativo" if usuario.status else "pendente",
+            status="inativo" if inativo else "ativo" if usuario.status else "pendente",
         )
 
 
