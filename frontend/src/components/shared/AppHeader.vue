@@ -95,7 +95,7 @@ const ROTAS_POR_PERFIL = {
     agendamentos: { name: 'dashboardDoProfissional' },
   },
   administrador: {
-    conta: { name: 'gestaoDeUsuarios' },
+    conta: { name: 'gerenciarContaDoAdministrador' },
     agendamentos: { name: 'validacaoDeProfissionais' },
   },
 }

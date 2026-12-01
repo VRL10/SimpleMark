@@ -33,7 +33,7 @@ import FormButton from './FormButton.vue'
  *   @confirm   clicou no botão (só é possível com "Estou Ciente" marcado)
  */
 
-defineProps({
+const props = defineProps({
   title: { type: String, required: true },
   description: { type: String, default: '' },
   icon: { type: String, default: '' },
@@ -43,6 +43,7 @@ defineProps({
   buttonIcon: { type: String, default: '' },
   checkLabel: { type: String, default: 'Estou Ciente' },
   tone: { type: String, default: 'default', validator: (v) => ['default', 'danger'].includes(v) },
+  disabled: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['confirm'])
@@ -58,6 +59,7 @@ const badgeTone = { default: 'teal', danger: 'danger' }
 const buttonVariant = { default: 'soft', danger: 'danger' }
 
 function confirmar() {
+  if (props.disabled) return
   emit('confirm')
   ciente.value = false // exige marcar de novo para repetir a ação
 }
@@ -96,12 +98,25 @@ function confirmar() {
     </p>
 
     <footer class="flex items-center justify-between gap-4 border-t border-[#d5dbf0] pt-4">
-      <label class="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold text-gray-800">
-        <input v-model="ciente" type="checkbox" class="size-4 cursor-pointer accent-[#042d5c]" />
+      <label
+        class="inline-flex items-center gap-2.5 text-sm font-bold text-gray-800"
+        :class="props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'"
+      >
+        <input
+          v-model="ciente"
+          type="checkbox"
+          class="size-4 cursor-pointer accent-[#042d5c] disabled:cursor-not-allowed"
+          :disabled="props.disabled"
+        />
         {{ checkLabel }}
       </label>
 
-      <FormButton :variant="buttonVariant[tone]" :icon="buttonIcon" :disabled="!ciente" @click="confirmar">
+      <FormButton
+        :variant="buttonVariant[tone]"
+        :icon="buttonIcon"
+        :disabled="props.disabled || !ciente"
+        @click="confirmar"
+      >
         {{ buttonLabel }}
       </FormButton>
     </footer>
