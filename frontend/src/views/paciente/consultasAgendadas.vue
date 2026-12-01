@@ -72,6 +72,7 @@ function montar(c, medias) {
 async function carregar() {
   carregando.value = true
   erro.value = ''
+  aviso.value = ''
   try {
     const { itens } = await api.get('/consultas/minhas', { limit: 100 })
 
@@ -85,7 +86,29 @@ async function carregar() {
       if (r.status === 'fulfilled' && r.value?.media != null) medias.set(ids[i], Number(r.value.media))
     })
 
-    agendamentos.value = itens.map((c) => montar(c, medias))
+    const pagamentosPendentes = itens.filter((c) => c.pagamento_status === 'pendente')
+    const pagamentosAtualizados = await Promise.allSettled(
+      pagamentosPendentes.map((c) => api.get(`/api/v1/pagamento/${c.id_consulta}`)),
+    )
+    const statusPagamentos = new Map()
+    let falhaAoAtualizarPagamento = false
+    pagamentosAtualizados.forEach((resultado, i) => {
+      if (resultado.status === 'fulfilled' && resultado.value?.status) {
+        statusPagamentos.set(pagamentosPendentes[i].id_consulta, resultado.value.status)
+      } else {
+        falhaAoAtualizarPagamento = true
+      }
+    })
+
+    agendamentos.value = itens.map((c) =>
+      montar(
+        { ...c, pagamento_status: statusPagamentos.get(c.id_consulta) ?? c.pagamento_status },
+        medias,
+      ),
+    )
+    if (falhaAoAtualizarPagamento) {
+      erro.value = 'Não foi possível atualizar o status de alguns pagamentos. Os agendamentos foram carregados, mas os status podem estar desatualizados.'
+    }
   } catch (e) {
     erro.value = e.message || 'Não foi possível carregar seus agendamentos.'
   } finally {
