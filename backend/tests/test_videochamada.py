@@ -442,6 +442,29 @@ def test_medico_reagenda_mantendo_o_link_e_avisa_o_paciente(client, db, agenda, 
     assert "continua o mesmo" in texto
 
 
+def test_reagendar_libera_o_horario_antigo_e_ocupa_o_novo(client, db, agenda, nova_consulta, integracoes, logar):
+    """Reagendar devolve o horário antigo à agenda e marca o novo como ocupado."""
+    id_consulta = nova_consulta()
+    horarios = {
+        h.hora_inicio: h
+        for h in db.query(DataHorario).filter_by(id_esp_prof=agenda.esp_prof, data_consulta=agenda.dia)
+    }
+    horarios[time(14, 0)].ocupado = True
+    db.commit()
+    logar(agenda.medico)
+
+    resposta = client.patch(
+        f"/api/v1/consultas/{id_consulta}/reagendar",
+        json={"data": agenda.dia.isoformat(), "hora": "16:00:00"},
+    )
+
+    assert resposta.status_code == 200
+    db.refresh(horarios[time(14, 0)])
+    db.refresh(horarios[time(16, 0)])
+    assert horarios[time(14, 0)].ocupado is False
+    assert horarios[time(16, 0)].ocupado is True
+
+
 def test_reagendar_consulta_sem_link_gera_o_link(client, db, agenda, nova_consulta, integracoes, logar):
     """Reagendar consulta sem link gera o link e o envia no e-mail."""
     id_consulta = nova_consulta()
@@ -512,6 +535,25 @@ def test_cancelar_esconde_o_link_e_avisa_o_paciente(client, db, agenda, nova_con
 
     segunda_vez = client.patch(f"/api/v1/consultas/{id_consulta}/cancelar")
     assert segunda_vez.status_code == 400
+
+
+def test_cancelar_libera_o_horario_na_agenda(client, db, agenda, nova_consulta, integracoes, logar):
+    """Cancelar devolve o horário à agenda (ocupado volta a False)."""
+    id_consulta = nova_consulta()
+    horario = (
+        db.query(DataHorario)
+        .filter_by(id_esp_prof=agenda.esp_prof, data_consulta=agenda.dia, hora_inicio=time(14, 0))
+        .one()
+    )
+    horario.ocupado = True
+    db.commit()
+    logar(agenda.paciente)
+
+    resposta = client.patch(f"/api/v1/consultas/{id_consulta}/cancelar")
+
+    assert resposta.status_code == 200
+    db.refresh(horario)
+    assert horario.ocupado is False
 
 
 def test_consulta_cancelada_nao_devolve_link_em_nenhuma_rota(client, db, agenda, nova_consulta, integracoes, logar):

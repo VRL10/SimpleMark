@@ -458,6 +458,22 @@ def reprocessar(db: Session, id_consulta: int, usuario: Usuario) -> Consulta:
     return consulta
 
 
+def _liberar_horario(db: Session, consulta: Consulta) -> None:
+    """Devolve à agenda o horário atual da consulta (sem commit).
+
+    O horário continua ocupado se outra consulta ativa estiver nele.
+
+    Args:
+        db (Session): Sessão do banco de dados.
+        consulta (Consulta): Consulta que está deixando o horário.
+    """
+    horario = repositorio.buscar_horario(db, consulta.id_esp_prof, consulta.data, consulta.hora)
+    if horario is not None and not repositorio.horario_tem_outra_consulta(
+        db, consulta.id_esp_prof, consulta.data, consulta.hora, consulta.id_consulta
+    ):
+        horario.ocupado = False
+
+
 def reagendar(db: Session, id_consulta: int, usuario: Usuario, nova_data: date, nova_hora: time) -> tuple[Consulta, date, time]:
     """Muda data e hora da consulta. Só o profissional responsável pode reagendar.
 
@@ -505,8 +521,10 @@ def reagendar(db: Session, id_consulta: int, usuario: Usuario, nova_data: date, 
         raise
 
     data_anterior, hora_anterior = consulta.data, consulta.hora
+    _liberar_horario(db, consulta)
     consulta.data = nova_data
     consulta.hora = nova_hora
+    horario.ocupado = True
     _atribuir_link(consulta)
     db.commit()
     db.refresh(consulta)
@@ -539,6 +557,7 @@ def cancelar(db: Session, id_consulta: int, usuario: Usuario) -> Consulta:
         raise ErroNegocio("Não é possível cancelar uma consulta já realizada.")
 
     consulta.status = STATUS_CONSULTA_CANCELADA
+    _liberar_horario(db, consulta)
     db.commit()
     db.refresh(consulta)
     logger.info("Consulta %s: cancelada.", id_consulta)
