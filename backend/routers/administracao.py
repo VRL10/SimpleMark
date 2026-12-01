@@ -41,6 +41,7 @@ def listar_pendentes(
         list[ProfissionalPendenteResposta]: Profissionais pendentes de validação.
     """
     pendentes = administracao.sem_banidos(servico.listar_pendentes())
+    pendentes = administracao.sem_inativados(pendentes)
     return [ProfissionalPendenteResposta.de_profissional(item) for item in pendentes]
 
 
@@ -76,6 +77,7 @@ def validar_profissional(
         UsuarioPublico: Dados públicos da conta do profissional validado.
     """
     administracao.recusar_validacao_se_banido(id_profissional)
+    administracao.recusar_validacao_se_inativado(id_profissional)
     usuario = servico.validar(id_profissional)
     administracao.registrar_validacao(admin, id_profissional, usuario.id)
     return montar_usuario_publico(usuario)
@@ -173,6 +175,48 @@ def banir_paciente(
     """
     administracao.banir_paciente(id_paciente, admin, dados.motivo)
     return MensagemResposta(mensagem="O paciente foi banido.")
+
+
+@router.post(
+    "/profissionais/{id_profissional}/inativar",
+    response_model=MensagemResposta,
+    summary="Inativar profissional",
+    responses={
+        401: {"model": MensagemResposta},
+        403: {"model": MensagemResposta},
+        404: {"model": MensagemResposta},
+        409: {"model": MensagemResposta},
+    },
+)
+def inativar_profissional(
+    id_profissional: int,
+    administracao: ServicoAdministracaoDep,
+    admin: AdministradorAtual,
+) -> MensagemResposta:
+    """Inativa o profissional sem excluí-lo e encerra suas sessões."""
+    administracao.inativar_profissional(id_profissional, admin)
+    return MensagemResposta(mensagem="O profissional foi inativado.")
+
+
+@router.post(
+    "/pacientes/{id_paciente}/inativar",
+    response_model=MensagemResposta,
+    summary="Inativar paciente",
+    responses={
+        401: {"model": MensagemResposta},
+        403: {"model": MensagemResposta},
+        404: {"model": MensagemResposta},
+        409: {"model": MensagemResposta},
+    },
+)
+def inativar_paciente(
+    id_paciente: int,
+    administracao: ServicoAdministracaoDep,
+    admin: AdministradorAtual,
+) -> MensagemResposta:
+    """Inativa o paciente sem excluí-lo e encerra suas sessões."""
+    administracao.inativar_paciente(id_paciente, admin)
+    return MensagemResposta(mensagem="O paciente foi inativado.")
 
 
 @router.get(

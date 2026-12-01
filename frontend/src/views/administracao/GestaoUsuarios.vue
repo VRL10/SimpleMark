@@ -13,6 +13,7 @@ const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
 const removing = ref(false)
+const deactivating = ref(false)
 
 const visibleUsers = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -109,6 +110,23 @@ async function deleteUser() {
     actionError.value = err.message || 'Não foi possível excluir a conta.'
   } finally {
     removing.value = false
+  }
+}
+
+async function deactivateUser() {
+  if (!selected.value || selected.value.status === 'inativo') return
+  deactivating.value = true
+  actionError.value = ''
+  try {
+    const recurso = selected.value.type === 'profissional' ? 'profissionais' : 'pacientes'
+    await adminApi.post(
+      `/api/v1/administracao/${recurso}/${selected.value.id}/inativar`,
+    )
+    await loadUsers()
+  } catch (err) {
+    actionError.value = err.message || 'Não foi possível inativar a conta.'
+  } finally {
+    deactivating.value = false
   }
 }
 
@@ -342,6 +360,23 @@ onMounted(loadUsers)
             @click="deleteUser"
           >
             {{ removing ? 'Excluindo...' : 'Excluir Conta do Usuário' }}
+          </button>
+        </div>
+        <div
+          class="mx-5 mb-5 flex flex-col items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs md:flex-row md:items-center"
+        >
+          <div>
+            <p class="font-bold text-amber-800">Inativação da Conta</p>
+            <p class="text-amber-700">
+              A conta permanecerá na plataforma, mas o usuário não poderá entrar ou acessar o sistema. As sessões atuais serão encerradas.
+            </p>
+          </div>
+          <button
+            class="rounded-md bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="deactivating || selected.status === 'inativo'"
+            @click="deactivateUser"
+          >
+            {{ deactivating ? 'Inativando...' : selected.status === 'inativo' ? 'Conta Inativa' : 'Inativar Conta do Usuário' }}
           </button>
         </div>
         <p v-if="actionError" class="mx-5 mb-5 text-xs text-red-700">{{ actionError }}</p>

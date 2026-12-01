@@ -57,8 +57,11 @@ class ServicoAdministracao:
             IdsUsuariosResposta: IDs dos profissionais e dos pacientes não banidos.
         """
         banidos = self.repo.ids_usuarios_banidos()
+        inativados = self.repo.ids_usuarios_inativados()
         profissionais = [
-            ProfissionalIdResposta.de_profissional(item)
+            ProfissionalIdResposta.de_profissional(
+                item, inativo=item.id_usuario in inativados
+            )
             for item in self.repo.listar_profissionais()
             if item.id_usuario not in banidos
         ]
@@ -68,6 +71,11 @@ class ServicoAdministracao:
             if item.id_usuario not in banidos
         ]
         return IdsUsuariosResposta(profissionais=profissionais, pacientes=pacientes)
+
+    def sem_inativados(self, profissionais: list[Profissional]) -> list[Profissional]:
+        """Remove da fila de validação profissionais inativados pelo administrador."""
+        inativados = self.repo.ids_usuarios_inativados()
+        return [item for item in profissionais if item.id_usuario not in inativados]
 
     def registrar_validacao(self, admin: Usuario, id_profissional: int, id_usuario_alvo) -> None:
         """Grava no log a validação do profissional e faz o commit.
@@ -113,6 +121,38 @@ class ServicoAdministracao:
         profissional = self.repo.buscar_profissional(id_profissional)
         if profissional is not None:
             self.recusar_se_banido(profissional.id_usuario)
+
+    def recusar_validacao_se_inativado(self, id_profissional: int) -> None:
+        """Recusa a validação de profissional com inativação administrativa."""
+        profissional = self.repo.buscar_profissional(id_profissional)
+        if profissional is not None and self.repo.esta_inativado(profissional.id_usuario):
+            raise ErroNegocio("Esta conta foi inativada pelo administrador.", 409)
+
+    def inativar_profissional(self, id_profissional: int, admin: Usuario) -> None:
+        """Inativa o profissional, encerra as sessões e registra a ação."""
+        profissional = self.repo.buscar_profissional(id_profissional)
+        if profissional is None:
+            raise ErroNegocio("Não encontramos este profissional de saúde.", 404)
+        self._inativar(
+            usuario=profissional.usuario,
+            admin=admin,
+            acao="inativar_profissional",
+            alvo_tipo="profissional",
+            alvo_id=id_profissional,
+        )
+
+    def inativar_paciente(self, id_paciente: int, admin: Usuario) -> None:
+        """Inativa o paciente, encerra as sessões e registra a ação."""
+        paciente = self.repo.buscar_paciente(id_paciente)
+        if paciente is None:
+            raise ErroNegocio("Não encontramos este paciente.", 404)
+        self._inativar(
+            usuario=paciente.usuario,
+            admin=admin,
+            acao="inativar_paciente",
+            alvo_tipo="paciente",
+            alvo_id=id_paciente,
+        )
 
     def banir_profissional(self, id_profissional: int, admin: Usuario, motivo: str | None) -> None:
         """Bane a conta do profissional.
@@ -221,6 +261,33 @@ class ServicoAdministracao:
             alvo_id=alvo_id,
             id_usuario_alvo=usuario.id,
             detalhe=motivo_limpo or "Conta banida pelo administrador.",
+        )
+        self.db.commit()
+
+    def _inativar(
+        self,
+        usuario: Usuario,
+        admin: Usuario,
+        acao: str,
+        alvo_tipo: str,
+        alvo_id: int,
+    ) -> None:
+        """Inativa a conta sem removê-la da plataforma nem alterar o banimento."""
+        if self.repo.esta_banido(usuario.id):
+            raise ErroNegocio("Esta conta já está banida.", 409)
+        if self.repo.esta_inativado(usuario.id):
+            raise ErroNegocio("Esta conta já está inativa.", 409)
+
+        agora = agora_utc()
+        usuario.status = False
+        self.repo.encerrar_sessoes(usuario.id, agora)
+        self._registrar_log(
+            admin=admin,
+            acao=acao,
+            alvo_tipo=alvo_tipo,
+            alvo_id=alvo_id,
+            id_usuario_alvo=usuario.id,
+            detalhe="Conta inativada pelo administrador.",
         )
         self.db.commit()
 
