@@ -47,14 +47,19 @@ export function useLogin(perfilEsperado) {
 
     carregando.value = true
     try {
+      const destino = destinoSeguro()
       await auth.iniciarLogin({
         identificador,
         senha,
         perfilEsperado,
         lembrar,
-        redirecionar: destinoSeguro(),
+        redirecionar: destino,
       })
-      router.push({ name: 'login/confirmar' })
+      if (perfilEsperado === 'administrador' && destino) {
+        await router.replace({ name: 'login/confirmar' })
+      } else {
+        await router.push({ name: 'login/confirmar' })
+      }
     } catch (e) {
       erro.value = e.message || 'Não foi possível entrar. Tente novamente.'
     } finally {
