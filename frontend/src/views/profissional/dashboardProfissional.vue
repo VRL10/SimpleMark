@@ -259,9 +259,9 @@ onMounted(carregarPerfil)
   <div class="flex min-h-screen flex-col bg-[#f8faff]">
     <AppHeader />
 
-    <main class="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-12 pb-12">
-      <header class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+    <main class="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-12 lg:px-12">
+      <header class="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
+        <div class="flex min-w-0 items-center gap-3">
           <div class="relative h-12 w-12 shrink-0">
             <img
               v-if="profissional?.foto_url && !fotoComErro"
@@ -277,15 +277,15 @@ onMounted(carregarPerfil)
               {{ iniciais }}
             </div>
           </div>
-          <div>
+          <div class="min-w-0">
             <p class="text-[10px] font-semibold tracking-wider text-gray-500">PORTAL DO MÉDICO</p>
-            <h1 class="text-2xl font-bold text-[#0b2f5b]">{{ profissional?.nome }}</h1>
+            <h1 class="break-words text-2xl font-bold text-[#0b2f5b]">{{ profissional?.nome }}</h1>
           </div>
         </div>
 
         <button
           type="button"
-          class="flex cursor-pointer items-center gap-2 rounded-lg bg-[#0b2f5b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#12407a]"
+          class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0b2f5b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#12407a] sm:w-auto sm:px-5"
           @click="adicionarConsulta"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -312,7 +312,7 @@ onMounted(carregarPerfil)
           <AgendaHoje :data-texto="dataTexto" :agenda="agenda" :carregando="carregando" />
 
           <section class="rounded-xl border border-[#e5e9f2] bg-white p-5">
-            <div class="mb-3 flex items-center justify-between gap-4">
+            <div class="mb-3 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center sm:gap-4">
               <div>
                 <h3 class="font-bold text-[#0b2f5b]">Horários Cadastrados no Dia</h3>
                 <p class="mt-0.5 text-[11px] text-gray-500">
@@ -340,10 +340,10 @@ onMounted(carregarPerfil)
               <li
                 v-for="h in horariosDoDia"
                 :key="h.id"
-                class="flex items-center justify-between rounded-md bg-[#eef2ff] px-4 py-2.5"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#eef2ff] px-4 py-2.5"
               >
                 <span class="text-xs font-bold text-[#0b2f5b]">{{ h.inicio }} - {{ h.fim }}</span>
-                <span class="flex items-center gap-2">
+                <span class="flex flex-wrap items-center justify-end gap-2">
                   <span v-if="h.especialidade" class="rounded-md bg-[#f6f8fe] px-2 py-0.5 text-[10px] text-slate-600">
                     {{ h.especialidade }}
                   </span>

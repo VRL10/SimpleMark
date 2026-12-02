@@ -128,20 +128,20 @@ watch(
     <AppHeader />
     <BackLink />
 
-    <main class="mx-auto w-full max-w-[1120px] flex-1 px-6 pb-12 pt-8">
-      <h1 class="text-4xl font-bold text-[#0b2f5b]">AGENDAMENTO</h1>
+    <main class="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-8 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+      <h1 class="text-3xl font-bold text-[#0b2f5b] sm:text-4xl">AGENDAMENTO</h1>
       <p class="mt-2 text-gray-600">Siga os passos abaixo para realizar sua marcação de forma rápida e segura.</p>
 
-      <div class="mt-8 grid items-start gap-6 lg:grid-cols-3">
+      <div class="mt-6 grid items-start gap-4 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
         <!-- 1. Médico -->
-        <section class="rounded-xl bg-white p-6 shadow-sm">
-          <h2 class="mb-5 flex items-center gap-3 text-2xl text-[#0b2f5b]">
+        <section class="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+          <h2 class="mb-5 flex items-center gap-3 text-xl text-[#0b2f5b] sm:text-2xl">
             <span class="flex size-8 items-center justify-center rounded-full bg-[#0b2f5b] text-sm font-semibold text-white">1</span>
-            Escolha o Médico
+            Escolha o Profissional
           </h2>
 
           <p v-if="carregando" class="text-sm text-gray-500">Carregando profissionais...</p>
-          <p v-else-if="!medicos.length" class="text-sm text-gray-500">Nenhum profissional com horário livre no momento.</p>
+          <p v-else-if="!medicos.length" class="text-sm text-gray-500">Nenhum profissional encontrado no momento.</p>
 
           <div v-else class="flex flex-col gap-4" role="radiogroup" aria-label="Médicos">
             <div
@@ -186,8 +186,8 @@ watch(
 
         <div class="flex flex-col gap-6">
           <!-- 2. Data -->
-          <section class="rounded-xl bg-white p-6 shadow-sm">
-            <h2 class="mb-5 flex items-center gap-3 text-2xl text-[#0b2f5b]">
+          <section class="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+            <h2 class="mb-5 flex items-center gap-3 text-xl text-[#0b2f5b] sm:text-2xl">
               <span class="flex size-8 items-center justify-center rounded-full bg-[#0b2f5b] text-sm font-semibold text-white">2</span>
               Data
             </h2>
@@ -195,13 +195,13 @@ watch(
           </section>
 
           <!-- 3. Horário -->
-          <section class="rounded-xl bg-white p-6 shadow-sm">
-            <h2 class="mb-5 flex items-center gap-3 text-2xl text-[#0b2f5b]">
+          <section class="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+            <h2 class="mb-5 flex items-center gap-3 text-xl text-[#0b2f5b] sm:text-2xl">
               <span class="flex size-8 items-center justify-center rounded-full bg-[#0b2f5b] text-sm font-semibold text-white">3</span>
               Horário
             </h2>
 
-            <div v-if="horarios.length" class="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Horários">
+            <div v-if="horarios.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Horários">
               <button
                 v-for="h in horarios"
                 :key="h.id_horario"
@@ -220,8 +220,8 @@ watch(
         </div>
 
         <!-- Resumo -->
-        <aside class="rounded-xl bg-white p-6 shadow-sm">
-          <h2 class="mb-6 text-2xl text-[#0b2f5b]">Resumo do Agendamento</h2>
+        <aside class="rounded-xl bg-white p-4 shadow-sm sm:p-6 lg:col-span-2 xl:col-span-1">
+          <h2 class="mb-6 text-xl text-[#0b2f5b] sm:text-2xl">Resumo do Agendamento</h2>
 
           <dl class="text-[#0b2f5b]">
             <div class="flex justify-between gap-4 border-b border-gray-300 py-3">

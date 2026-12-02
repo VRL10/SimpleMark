@@ -58,6 +58,7 @@ const emit = defineEmits(['logout'])
 
 const router = useRouter()
 const auth = useAuthStore()
+const mobileNavOpen = ref(false)
 
 // Quem aparece no cabeçalho: sempre a sessão real
 const user = computed(() => {
@@ -140,23 +141,25 @@ function onSelect(item) {
 
 <template>
   <header class="w-full bg-[#f8faff]">
-    <div class="mx-auto flex h-32 max-w-500 items-center justify-between gap-8 px-12">
+    <div
+      class="mx-auto flex min-h-20 max-w-500 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:min-h-32 lg:flex-nowrap lg:gap-8 lg:px-12 lg:py-0"
+    >
       <!-- Logo -->
       <RouterLink
         to="/"
         class="inline-flex items-center"
         aria-label="Simple Mark - Página inicial"
       >
-        <img :src="logo" alt="Simple Mark" class="block h-18 w-auto pl-10" />
+        <img :src="logo" alt="Simple Mark" class="block h-14 w-auto lg:h-18 lg:pl-10" />
       </RouterLink>
 
       <!-- Links -->
-        <nav class="flex items-center gap-10 lg:gap-24 xl:gap-60" aria-label="Navegação principal">
+      <nav class="hidden items-center gap-2 lg:flex xl:gap-5" aria-label="Navegação principal">
         <RouterLink
           v-for="link in links"
           :key="link.label"
           :to="link.to"
-          class="rounded-lg px-4 py-2 text-[15px] font-semibold text-[#0b2f5b] transition-colors hover:opacity-70"
+          class="rounded-lg px-2 py-2 text-sm font-semibold text-[#0b2f5b] transition-colors hover:opacity-70 xl:px-4 xl:text-[15px]"
           active-class="bg-[#e1e8fb]"
         >
           {{ link.label }}
@@ -180,7 +183,7 @@ function onSelect(item) {
         >
           <UserAvatar :name="user.name" class="size-12 text-sm font-bold" />
 
-          <span class="flex flex-col leading-tight">
+          <span class="hidden flex-col leading-tight sm:flex">
             <span class="text-[15px] font-bold text-[#0b2f5b]">{{ user.name }}</span>
             <span class="text-xs text-gray-500">{{ user.role }}</span>
           </span>
@@ -245,7 +248,7 @@ function onSelect(item) {
       </div>
 
       <!-- Visitante: Entrar / Cadastrar-se -->
-      <div v-else class="flex items-center gap-8">
+      <div v-else class="hidden items-center gap-4 lg:flex xl:gap-8">
         <RouterLink
           to="/login"
           class="text-sm font-semibold text-[#0b2f5b] transition-opacity hover:opacity-70"
@@ -260,6 +263,71 @@ function onSelect(item) {
           Cadastrar-se
         </RouterLink>
       </div>
+
+      <button
+        type="button"
+        class="flex size-10 cursor-pointer items-center justify-center rounded-lg border border-[#dce5ed] text-[#0b2f5b] lg:hidden"
+        :aria-expanded="mobileNavOpen"
+        aria-controls="mobile-site-navigation"
+        :aria-label="mobileNavOpen ? 'Fechar menu' : 'Abrir menu'"
+        @click="mobileNavOpen = !mobileNavOpen"
+      >
+        <svg
+          class="size-5"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="2"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            v-if="mobileNavOpen"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M6 18 18 6M6 6l12 12"
+          />
+          <path
+            v-else
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M4 6h16M4 12h16M4 18h16"
+          />
+        </svg>
+      </button>
+
+      <nav
+        v-if="mobileNavOpen"
+        id="mobile-site-navigation"
+        class="basis-full border-t border-[#e5eaf2] pt-3 lg:hidden"
+        aria-label="Navegação principal"
+      >
+        <RouterLink
+          v-for="link in links"
+          :key="link.label"
+          :to="link.to"
+          class="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#0b2f5b] hover:bg-[#e1e8fb]"
+          @click="mobileNavOpen = false"
+        >
+          {{ link.label }}
+        </RouterLink>
+        <div v-if="!user" class="mt-2 flex gap-3 border-t border-[#e5eaf2] pt-3">
+          <RouterLink
+            to="/login"
+            class="flex-1 rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-[#0b2f5b] hover:bg-[#e1e8fb]"
+            @click="mobileNavOpen = false"
+          >
+            Entrar
+          </RouterLink>
+          <RouterLink
+            to="/cadastro"
+            class="flex-1 rounded-lg bg-[#042d5c] px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-[#0b3f7a]"
+            @click="mobileNavOpen = false"
+          >
+            Cadastrar-se
+          </RouterLink>
+        </div>
+      </nav>
     </div>
   </header>
 </template>

@@ -13,6 +13,7 @@ const auth = useAuthStore()
 const currentUser = computed(() => auth.usuarioHeader ?? { name: '', role: 'Administrador' })
 const active = (path) => route.path === path
 const menuOpen = ref(false)
+const mobileNavOpen = ref(false)
 let closeTimer = null
 
 function showMenu() {
@@ -42,16 +43,21 @@ async function logout() {
 
 <template>
   <header class="w-full border-b border-[#dce5ee] bg-white">
-    <div class="mx-auto flex h-32 max-w-500 items-center justify-between gap-8 px-12">
+    <div
+      class="mx-auto flex min-h-20 max-w-500 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:min-h-32 lg:flex-nowrap lg:gap-8 lg:px-12 lg:py-0"
+    >
       <RouterLink
         to="/administracao/usuarios"
         class="inline-flex items-center"
         aria-label="SimpleMark"
       >
-        <img :src="logo" alt="SimpleMark" class="block h-18 w-auto pl-10" />
+        <img :src="logo" alt="SimpleMark" class="block h-14 w-auto lg:h-18 lg:pl-10" />
       </RouterLink>
 
-      <nav class="flex items-center gap-1 rounded-xl bg-[#f1f5f9] p-1" aria-label="Administração">
+      <nav
+        class="hidden items-center gap-1 rounded-xl bg-[#f1f5f9] p-1 lg:flex"
+        aria-label="Administração"
+      >
         <RouterLink
           to="/administracao/validacao-profissionais"
           class="flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
@@ -127,7 +133,7 @@ async function logout() {
             @click="menuOpen = !menuOpen"
           >
             <UserAvatar :name="currentUser.name" class="size-12 text-sm font-bold" />
-            <span class="flex flex-col leading-tight">
+            <span class="hidden flex-col leading-tight sm:flex">
               <span class="text-[15px] font-bold text-[#073b57]">{{ currentUser.name }}</span>
               <span class="text-xs text-gray-500">{{ currentUser.role }}</span>
             </span>
@@ -211,6 +217,60 @@ async function logout() {
           </Transition>
         </div>
       </div>
+
+      <button
+        type="button"
+        class="flex size-10 cursor-pointer items-center justify-center rounded-lg border border-[#dce5ed] text-[#073b57] lg:hidden"
+        :aria-expanded="mobileNavOpen"
+        aria-controls="mobile-admin-navigation"
+        :aria-label="mobileNavOpen ? 'Fechar menu' : 'Abrir menu'"
+        @click="mobileNavOpen = !mobileNavOpen"
+      >
+        <svg
+          class="size-5"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="2"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            v-if="mobileNavOpen"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M6 18 18 6M6 6l12 12"
+          />
+          <path
+            v-else
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M4 6h16M4 12h16M4 18h16"
+          />
+        </svg>
+      </button>
+
+      <nav
+        v-if="mobileNavOpen"
+        id="mobile-admin-navigation"
+        class="basis-full border-t border-[#e5eaf2] pt-3 lg:hidden"
+        aria-label="Administração"
+      >
+        <RouterLink
+          to="/administracao/validacao-profissionais"
+          class="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#073b57] hover:bg-[#f1f5f9]"
+          @click="mobileNavOpen = false"
+        >
+          Validação Profissional
+        </RouterLink>
+        <RouterLink
+          to="/administracao/usuarios"
+          class="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#073b57] hover:bg-[#f1f5f9]"
+          @click="mobileNavOpen = false"
+        >
+          Gestão de Usuários
+        </RouterLink>
+      </nav>
     </div>
   </header>
 </template>

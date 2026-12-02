@@ -331,7 +331,7 @@ onMounted(carregar)
 
       <hr class="my-4 border-gray-100" />
 
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
         <button
           type="button"
           class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#0b2f5b] bg-white px-4 py-2 text-xs font-semibold text-[#0b2f5b] transition hover:bg-blue-50"
