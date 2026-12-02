@@ -22,7 +22,7 @@
  *
  * ENDPOINTS USADOS
  *   GET  /profissionais/lista-especialidade                 lista pública de especialidades
- *   GET  /api/v1/profissionais/busca                        busca pública (só traz quem tem horário livre)
+ *   GET  /api/v1/profissionais/busca                        busca pública com horários livres
  *   GET  /profissionais/buscar-info-profissional/{id}       dados cadastrais e especialidades
  *   GET  /profissionais/buscar-imagem-profissional/{id}     foto do profissional (404 se não houver)
  *   POST /avaliacao/buscar-avaliacoes                       avaliações e contagem por nota

@@ -148,7 +148,7 @@ function classeDoDia(d) {
         v-for="d in dias"
         :key="d.iso"
         type="button"
-        class="mx-auto flex size-10 items-center justify-center rounded-lg text-sm font-semibold transition-colors"
+        class="mx-auto flex size-8 items-center justify-center rounded-lg text-sm font-semibold transition-colors sm:size-10"
         :class="classeDoDia(d)"
         :disabled="d.desabilitado"
         :aria-pressed="d.doMes && d.iso === modelValue"
@@ -158,5 +158,20 @@ function classeDoDia(d) {
         {{ d.dia }}
       </button>
     </div>
+
+    <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600" aria-label="Legenda do calendário">
+      <li class="flex items-center gap-2">
+        <span class="size-3 rounded-sm bg-[#0b2f5b]" aria-hidden="true"></span>
+        Data selecionada
+      </li>
+      <li class="flex items-center gap-2">
+        <span class="size-3 rounded-sm bg-[#ddf5f7] ring-1 ring-[#00a0b0]" aria-hidden="true"></span>
+        Dia com horários disponíveis
+      </li>
+      <li class="flex items-center gap-2">
+        <span class="size-3 rounded-sm bg-gray-300" aria-hidden="true"></span>
+        Dia indisponível ou passado
+      </li>
+    </ul>
   </div>
 </template>

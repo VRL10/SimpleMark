@@ -159,25 +159,32 @@ def test_filtra_por_parte_do_nome_da_especialidade(client, agenda):
 
 
 def test_filtra_pelo_periodo_de_datas(client, agenda):
-    """Período de datas traz só quem tem horário nele e só esses horários."""
+    """O período filtra horários, sem esconder profissionais da lista pública."""
     resposta = client.get(
         ROTA, params={"data_inicio": DEPOIS.isoformat(), "data_fim": DEPOIS.isoformat()}
     )
 
     assert resposta.status_code == 200
-    assert _nomes(resposta) == ["Ana Cardio"]
-    assert [h["data_consulta"] for h in resposta.json()[0]["horarios_disponiveis"]] == [
+    fichas = {ficha["nome"]: ficha for ficha in resposta.json()}
+    assert _nomes(resposta) == ["Ana Cardio", "Bruno Cardio", "Carla Pediatra"]
+    assert [h["data_consulta"] for h in fichas["Ana Cardio"]["horarios_disponiveis"]] == [
         DEPOIS.isoformat()
     ]
+    assert fichas["Bruno Cardio"]["horarios_disponiveis"] == []
+    assert fichas["Carla Pediatra"]["horarios_disponiveis"] == []
 
 
 def test_filtra_pela_faixa_de_horario(client, agenda):
-    """Faixa de horário traz só os horários que caem dentro dela."""
+    """A faixa de horário filtra horários, sem esconder profissionais da lista."""
     resposta = client.get(ROTA, params={"hora_inicio": "13:00", "hora_fim": "18:00"})
 
     assert resposta.status_code == 200
-    assert _nomes(resposta) == ["Ana Cardio", "Bruno Cardio"]
-    assert [h["hora_inicio"] for h in resposta.json()[1]["horarios_disponiveis"]] == ["14:00:00"]
+    fichas = {ficha["nome"]: ficha for ficha in resposta.json()}
+    assert _nomes(resposta) == ["Ana Cardio", "Bruno Cardio", "Carla Pediatra"]
+    assert [h["hora_inicio"] for h in fichas["Bruno Cardio"]["horarios_disponiveis"]] == [
+        "14:00:00"
+    ]
+    assert fichas["Carla Pediatra"]["horarios_disponiveis"] == []
 
 
 def test_filtra_pela_faixa_de_valor(client, agenda):
@@ -253,11 +260,13 @@ def test_horario_com_consulta_agendada_nao_aparece_mesmo_sem_a_flag(client, db, 
     resposta = client.get(ROTA, params={"especialidade": "cardio"})
 
     assert resposta.status_code == 200
-    assert _nomes(resposta) == ["Ana Cardio"]
+    fichas = {ficha["nome"]: ficha for ficha in resposta.json()}
+    assert _nomes(resposta) == ["Ana Cardio", "Bruno Cardio"]
+    assert fichas["Bruno Cardio"]["horarios_disponiveis"] == []
 
 
-def test_profissional_sem_horario_livre_fica_fora_da_lista(client, db):
-    """Profissional sem nenhum horário livre não aparece na busca."""
+def test_profissional_sem_horario_livre_aparece_com_agenda_vazia(client, db):
+    """A busca pública lista profissionais mesmo sem horários livres."""
     sem_agenda = _criar_profissional(db, "Davi Sem Agenda", 4)
     _criar_vinculo(db, sem_agenda, "Ortopedia", 100.0)
     db.commit()
@@ -265,7 +274,8 @@ def test_profissional_sem_horario_livre_fica_fora_da_lista(client, db):
     resposta = client.get(ROTA)
 
     assert resposta.status_code == 200
-    assert resposta.json() == []
+    assert _nomes(resposta) == ["Davi Sem Agenda"]
+    assert resposta.json()[0]["horarios_disponiveis"] == []
 
 
 def test_profissional_inativo_nao_aparece(client, db):

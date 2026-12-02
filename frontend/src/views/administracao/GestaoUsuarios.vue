@@ -230,8 +230,9 @@ onMounted(loadUsers)
               : 'Nenhum usuário encontrado.'
           }}
         </div>
-        <div v-else class="overflow-x-auto">
-          <table class="w-full min-w-[760px] text-left text-[10px]">
+        <div v-else>
+          <div class="hidden overflow-x-auto sm:block">
+            <table class="w-full min-w-[760px] text-left text-[10px]">
             <thead class="bg-[#f8fafc] uppercase text-[#71879b]">
               <tr>
                 <th class="px-3 py-3">Usuário / Cadastro</th>
@@ -284,7 +285,53 @@ onMounted(loadUsers)
                 </td>
               </tr>
             </tbody>
-          </table>
+            </table>
+          </div>
+          <div class="space-y-3 p-3 sm:hidden">
+            <article
+              v-for="user in visibleUsers"
+              :key="user.document"
+              class="rounded-lg border border-[#e5edf2] bg-white p-3"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <UserAvatar
+                  :name="user.name"
+                  class="size-9 shrink-0 bg-[#d8f6f1] text-[10px] font-bold text-[#087d7d]"
+                />
+                <div class="min-w-0">
+                  <p class="break-words text-sm font-bold text-[#16435c]">{{ user.name }}</p>
+                  <p class="break-all text-xs text-[#71879b]">{{ user.email }}</p>
+                </div>
+              </div>
+              <dl class="mt-3 grid grid-cols-2 gap-3 border-t border-[#edf1f5] pt-3 text-xs">
+                <div>
+                  <dt class="text-[#8498a9]">Perfil</dt>
+                  <dd class="font-semibold text-[#45657a]">{{ user.role }}</dd>
+                </div>
+                <div>
+                  <dt class="text-[#8498a9]">Status</dt>
+                  <dd class="font-semibold" :class="statusConta(user.status).classe">
+                    {{ statusConta(user.status).label }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[#8498a9]">CPF</dt>
+                  <dd class="break-words font-mono text-[#40596d]">{{ user.cpfFormatado }}</dd>
+                </div>
+                <div>
+                  <dt class="text-[#8498a9]">Contato</dt>
+                  <dd class="break-words text-[#40596d]">{{ user.telefone || '—' }}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                class="mt-3 w-full rounded-md bg-[#f1f5f8] px-3 py-2 text-xs font-semibold text-[#526a7d]"
+                @click="selectUser(user)"
+              >
+                Ver detalhes
+              </button>
+            </article>
+          </div>
         </div>
       </section>
       <section v-if="selected" class="mt-4 rounded-xl border border-[#cbdbe5] bg-white shadow-sm">

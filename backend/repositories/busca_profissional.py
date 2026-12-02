@@ -115,6 +115,37 @@ def _aplicar_valor(query, filtro: FiltroBuscaProfissional):
     return query
 
 
+def buscar_profissionais_publicos(
+    db: Session,
+    filtro: FiltroBuscaProfissional,
+) -> list[ProfissionalEspecialidade]:
+    """Profissionais ativos que correspondem aos filtros de especialidade e valor."""
+    caminho_vinculo = joinedload(ProfissionalEspecialidade.profissional)
+    query = (
+        db.query(ProfissionalEspecialidade)
+        .join(
+            Profissional,
+            ProfissionalEspecialidade.id_profissional == Profissional.id_profissional,
+        )
+        .join(Usuario, Profissional.id_usuario == Usuario.id)
+        .join(
+            Especialidade,
+            ProfissionalEspecialidade.id_especialidade == Especialidade.id_especialidade,
+        )
+        .filter(Usuario.status.is_(True))
+        .options(
+            caminho_vinculo.joinedload(Profissional.usuario),
+            joinedload(ProfissionalEspecialidade.especialidade),
+            joinedload(ProfissionalEspecialidade.conselho),
+        )
+    )
+
+    query = _aplicar_especialidade(query, filtro)
+    query = _aplicar_valor(query, filtro)
+
+    return query.order_by(Usuario.nome).all()
+
+
 def buscar_horarios_disponiveis(
     db: Session,
     filtro: FiltroBuscaProfissional,

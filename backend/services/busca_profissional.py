@@ -17,7 +17,10 @@ from sqlalchemy.orm import Session
 from core.excecoes import ErroNegocio
 from core.tempo import agora_local
 from models.models import DataHorario, ProfissionalEspecialidade
-from repositories.busca_profissional import buscar_horarios_disponiveis
+from repositories.busca_profissional import (
+    buscar_horarios_disponiveis,
+    buscar_profissionais_publicos,
+)
 from schemas.busca_profissional import (
     FiltroBuscaProfissional,
     HorarioDisponivelOutput,
@@ -107,25 +110,15 @@ def _ficha(vinculo: ProfissionalEspecialidade) -> ProfissionalBuscaOutput:
     )
 
 
-def _agrupar_por_vinculo(horarios: list[DataHorario]) -> list[ProfissionalBuscaOutput]:
-    """Transforma as linhas de agenda em uma ficha por profissional.
-
-    O repositório devolve um horário por linha, com o profissional repetido.
-    O dicionário preserva a ordem de chegada, que já veio ordenada por nome.
-
-    Args:
-        horarios (list[DataHorario]): Horários livres devolvidos pelo repositório.
-
-    Returns:
-        list[ProfissionalBuscaOutput]: Uma ficha por vínculo, com seus horários.
-    """
-    fichas: dict[int, ProfissionalBuscaOutput] = {}
+def _adicionar_horarios(
+    fichas: dict[int, ProfissionalBuscaOutput],
+    horarios: list[DataHorario],
+) -> None:
+    """Anexa horários livres às fichas públicas correspondentes."""
     for horario in horarios:
-        vinculo = horario.profissional_especialidade
-        ficha = fichas.get(vinculo.id_esp_prof)
+        ficha = fichas.get(horario.id_esp_prof)
         if ficha is None:
-            ficha = _ficha(vinculo)
-            fichas[vinculo.id_esp_prof] = ficha
+            continue
         ficha.horarios_disponiveis.append(
             HorarioDisponivelOutput(
                 id_horario=horario.id_horario,
@@ -134,7 +127,6 @@ def _agrupar_por_vinculo(horarios: list[DataHorario]) -> list[ProfissionalBuscaO
                 hora_fim=horario.hora_fim,
             )
         )
-    return list(fichas.values())
 
 
 def _chave_valor(ficha: ProfissionalBuscaOutput):
@@ -173,10 +165,7 @@ def buscar_profissionais(
     db: Session,
     filtro: FiltroBuscaProfissional,
 ) -> list[ProfissionalBuscaOutput]:
-    """Profissionais que atendem ao filtro, cada um com os horários que sobraram.
-
-    Quem não tem horário livre no período não entra na lista: a busca existe
-    para agendar, e ficha sem agenda não leva o paciente a lugar nenhum.
+    """Profissionais ativos que atendem ao filtro, com horários livres quando houver.
 
     Args:
         db (Session): Sessão do banco de dados.
@@ -184,13 +173,14 @@ def buscar_profissionais(
             de valor e ordenação desejados.
 
     Returns:
-        list[ProfissionalBuscaOutput]: Fichas com horários livres, na ordenação
-        pedida.
+        list[ProfissionalBuscaOutput]: Fichas públicas e respectivos horários livres,
+        na ordenação pedida.
     """
     _validar(filtro)
 
     momento = agora_local()
+    vinculos = buscar_profissionais_publicos(db, filtro)
+    fichas = {vinculo.id_esp_prof: _ficha(vinculo) for vinculo in vinculos}
     horarios = buscar_horarios_disponiveis(db, _normalizar(filtro, momento), momento)
-
-    fichas = _agrupar_por_vinculo(horarios)
-    return sorted(fichas, key=_CHAVES[filtro.ordenar_por])
+    _adicionar_horarios(fichas, horarios)
+    return sorted(fichas.values(), key=_CHAVES[filtro.ordenar_por])

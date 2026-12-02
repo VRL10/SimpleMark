@@ -379,9 +379,9 @@ onMounted(async () => {
   <div class="flex min-h-screen flex-col bg-[#f8faff]">
     <AppHeader />
 
-    <main class="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-12 pb-12">
+    <main class="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-12 lg:px-12">
       <BackLink />
-      <h1 class="text-3xl font-bold tracking-tight text-[#0b2f5b] md:text-4xl">
+      <h1 class="text-2xl font-bold tracking-tight text-[#0b2f5b] sm:text-3xl md:text-4xl">
         Configuração de Agenda e Consultas
       </h1>
 

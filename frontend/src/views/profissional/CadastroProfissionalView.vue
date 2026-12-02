@@ -16,13 +16,14 @@
  *   - e-mail:      só caracteres válidos de e-mail
  */
 
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FormField from '@/components/shared/FormField.vue'
 import FormTextarea from '@/components/shared/FormTextarea.vue'
 import FormButton from '@/components/shared/FormButton.vue'
 import heroImage from '@/assets/imagemprofissional.png'
 import { cadastrarProfissional } from '@/services/authService'
+import { listarEspecialidades } from '@/services/profissionais'
 
 const router = useRouter()
 
@@ -70,7 +71,7 @@ const form = reactive({
   complemento: '',
   numeroConselho: '',
   orgaoConselho: '',
-  especialidades: '',
+  especialidades: [],
   informacoes: '',
   senha: '',
   confirmarSenha: '',
@@ -80,6 +81,31 @@ const form = reactive({
 const errors = reactive({})
 const carregando = ref(false)
 const erroCadastro = ref('')
+const especialidadesDisponiveis = ref([])
+const carregandoEspecialidades = ref(true)
+const erroEspecialidades = ref('')
+
+async function carregarEspecialidades() {
+  carregandoEspecialidades.value = true
+  erroEspecialidades.value = ''
+
+  try {
+    const lista = await listarEspecialidades()
+    if (!Array.isArray(lista)) throw new Error('A resposta do servidor está em um formato inválido.')
+    especialidadesDisponiveis.value = lista
+  } catch (erro) {
+    erroEspecialidades.value =
+      erro.message || 'Não foi possível carregar as especialidades. Tente novamente.'
+  } finally {
+    carregandoEspecialidades.value = false
+  }
+}
+
+function limparErroEspecialidades() {
+  delete errors.especialidades
+}
+
+onMounted(carregarEspecialidades)
 
 /* ---------- Filtros / máscaras ---------- */
 
@@ -153,7 +179,6 @@ const filtros = {
 
   orgaoConselho: (v) => soLetras(v).slice(0, 30),
 
-  especialidades: (v) => v.slice(0, 300),
     informacoes: (v) => v.slice(0, INFO_MAX),
     senha: (v) => v.replace(/\s/g, '').slice(0, 64), // sem espaços
     confirmarSenha: (v) => v.replace(/\s/g, '').slice(0, 64),
@@ -226,16 +251,14 @@ function validar() {
   if (form.orgaoConselho.trim().length < 2)
     e.orgaoConselho = 'Informe o órgão do conselho.'
 
-  const listaEspecialidades = form.especialidades
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-
-  if (listaEspecialidades.length === 0)
-    e.especialidades = 'Informe pelo menos uma especialidade.'
-
-  if (listaEspecialidades.some((item) => item.length > 100))
-    e.especialidades = 'Cada especialidade deve ter no máximo 100 caracteres.'
+  const nomesEspecialidadesDisponiveis = new Set(
+    especialidadesDisponiveis.value.map((item) => item.especialidade),
+  )
+  if (!form.especialidades.length) {
+    e.especialidades = 'Selecione pelo menos uma especialidade.'
+  } else if (form.especialidades.some((item) => !nomesEspecialidadesDisponiveis.has(item))) {
+    e.especialidades = 'Selecione especialidades disponíveis na lista.'
+  }
 
   if (form.informacoes.trim().length < 3)
     e.informacoes = 'Informe seus dados profissionais.'
@@ -292,10 +315,7 @@ async function criarConta() {
 
       info_profissional: form.informacoes.trim(),
 
-      especialidades: form.especialidades
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean),
+      especialidades: [...form.especialidades],
     }
 
     await cadastrarProfissional(dados)
@@ -494,20 +514,57 @@ function irParaLogin() {
               @update:model-value="atualizar('orgaoConselho', $event)"
             />
 
-            <FormField
-              label="Especialidades"
-              variant="outline"
-              placeholder="Ex.: Clínica Médica, Geriatria"
-              :icon="icons.users"
-              :model-value="form.especialidades"
-              :error="errors.especialidades"
-              @update:model-value="atualizar('especialidades', $event)"
-            />
+            <fieldset :aria-invalid="Boolean(errors.especialidades)">
+              <legend class="mb-2 text-sm font-bold text-gray-900">Especialidades</legend>
 
-            <p class="text-xs text-gray-500">
-              Informe pelo menos uma especialidade. Para adicionar mais de uma,
-              separe os nomes por vírgula.
-            </p>
+              <p v-if="carregandoEspecialidades" class="text-sm text-gray-500" role="status">
+                Carregando especialidades...
+              </p>
+              <div
+                v-else-if="erroEspecialidades"
+                class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700"
+                role="alert"
+              >
+                <p>{{ erroEspecialidades }}</p>
+                <button
+                  type="button"
+                  class="mt-2 cursor-pointer font-semibold underline"
+                  @click="carregarEspecialidades"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+              <p v-else-if="!especialidadesDisponiveis.length" class="text-sm text-gray-500">
+                Nenhuma especialidade cadastrada no momento.
+              </p>
+              <div
+                v-else
+                class="max-h-40 space-y-2 overflow-y-auto rounded-lg border p-3"
+                :class="errors.especialidades ? 'border-red-500' : 'border-gray-300'"
+              >
+                <label
+                  v-for="especialidade in especialidadesDisponiveis"
+                  :key="especialidade.id_especialidade"
+                  class="flex cursor-pointer items-center gap-3 text-sm text-gray-800"
+                >
+                  <input
+                    v-model="form.especialidades"
+                    type="checkbox"
+                    :value="especialidade.especialidade"
+                    class="size-4 shrink-0 accent-[#0b2f5b]"
+                    @change="limparErroEspecialidades"
+                  />
+                  <span>{{ especialidade.especialidade }}</span>
+                </label>
+              </div>
+
+              <p v-if="errors.especialidades" class="mt-1 text-sm text-red-600" role="alert">
+                {{ errors.especialidades }}
+              </p>
+              <p v-else class="mt-1 text-xs text-gray-500">
+                Selecione uma ou mais especialidades cadastradas.
+              </p>
+            </fieldset>
 
             <FormTextarea
               label="Informações Profissionais"

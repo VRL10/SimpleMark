@@ -1,5 +1,5 @@
 # routers/busca_profissional.py
-"""Rota pública de busca de profissionais com horários livres para agendamento."""
+"""Rota pública de busca de profissionais e horários livres para agendamento."""
 
 from datetime import date, time
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/profissionais", tags=["Busca de Profissionais"])
 
 # Endpoint público da busca de profissionais. O paciente combina especialidade,
 # período, faixa de horário e faixa de preço; a resposta traz, de cada
-# profissional encontrado, os horários ainda livres para o agendamento.
+# profissional encontrado, com horários livres quando disponíveis.
 @router.get("/busca", response_model=list[ProfissionalBuscaOutput])
 def buscar(
     id_especialidade: int | None = Query(
@@ -55,11 +55,11 @@ def buscar(
     ),
     db: Session = Depends(get_db),
 ):
-    """Busca profissionais por especialidade, período, horário e valor da consulta.
+    """Busca profissionais ativos por especialidade, período, horário e valor.
 
     Rota pública. Cada vínculo profissional-especialidade vem com os horários livres
-    a partir de hoje; quem não tem horário livre fica de fora. Responde 400 com
-    intervalo de data, horário ou valor invertido.
+    a partir de hoje; profissionais sem horários livres também são listados.
+    Responde 400 com intervalo de data, horário ou valor invertido.
 
     Args:
         id_especialidade (int | None): Id exato da especialidade no catálogo.
