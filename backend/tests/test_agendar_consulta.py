@@ -3,11 +3,12 @@
 # O e-mail de confirmação só sai depois do pagamento aprovado (ver test_pagamento);
 # aqui o envio usa a sessão do teste e um SMTP falso, como nos testes da videochamada.
 """Testes do agendamento de consulta pelo paciente logado."""
-from datetime import date, time, timedelta
+from datetime import time, timedelta
 from types import SimpleNamespace
 
 import pytest
 
+from core.tempo import agora_local
 from dependencies.autenticacao import usuario_atual
 from models.models import Consulta, DataHorario, Usuario
 from services import videochamada
@@ -39,7 +40,7 @@ def horario(db, cenario):
     """Horário livre do profissional 1 daqui a 10 dias, às 14h."""
     item = DataHorario(
         id_esp_prof=cenario["consultas"][1].id_esp_prof,
-        data_consulta=date.today() + timedelta(days=10),
+        data_consulta=agora_local().date() + timedelta(days=10),
         hora_inicio=time(14, 0),
         hora_fim=time(14, 30),
     )
@@ -85,7 +86,7 @@ def test_nao_agenda_horario_ja_ocupado(client, paciente_logado, horario, integra
 def test_nao_agenda_horario_que_ja_passou(client, db, cenario, paciente_logado, integracoes):
     passado = DataHorario(
         id_esp_prof=cenario["consultas"][1].id_esp_prof,
-        data_consulta=date.today() - timedelta(days=1),
+        data_consulta=agora_local().date() - timedelta(days=1),
         hora_inicio=time(9, 0),
         hora_fim=time(9, 30),
     )

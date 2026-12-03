@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 
+from core.tempo import agora_local
 from models.models import (
     Consulta,
     DataHorario,
@@ -21,9 +22,9 @@ from models.models import (
 
 ROTA = "/api/v1/profissionais/busca"
 
-AMANHA = date.today() + timedelta(days=1)
-DEPOIS = date.today() + timedelta(days=2)
-ONTEM = date.today() - timedelta(days=1)
+AMANHA = agora_local().date() + timedelta(days=1)
+DEPOIS = agora_local().date() + timedelta(days=2)
+ONTEM = agora_local().date() - timedelta(days=1)
 
 
 def _criar_profissional(db, nome: str, sufixo: int, ativo: bool = True) -> Profissional:
@@ -309,12 +310,12 @@ def test_data_passada_no_filtro_nao_traz_agenda_vencida(client, db, agenda):
 
 def test_horario_de_hoje_que_ja_passou_nao_aparece(client, db, agenda):
     """Horário de hoje cuja hora já passou não aparece na busca."""
-    agora = datetime.now()
+    agora = agora_local()
     if agora.hour < 1:
         pytest.skip("Antes da 1h não existe horário de hoje já vencido para testar.")
 
     passado = (agora - timedelta(hours=1)).time().replace(second=0, microsecond=0)
-    _criar_horario(db, agenda["carla"], date.today(), passado, agora.time())
+    _criar_horario(db, agenda["carla"], agora.date(), passado, agora.time())
     db.commit()
 
     resposta = client.get(ROTA, params={"especialidade": "Pediatria"})
@@ -322,6 +323,25 @@ def test_horario_de_hoje_que_ja_passou_nao_aparece(client, db, agenda):
     assert resposta.status_code == 200
     assert [h["data_consulta"] for h in resposta.json()[0]["horarios_disponiveis"]] == [
         AMANHA.isoformat()
+    ]
+
+
+def test_horario_de_hoje_as_17_fica_disponivel_as_15_em_brasilia(
+    client, db, agenda, monkeypatch
+):
+    """Horário posterior ao momento de Brasília permanece disponível."""
+    momento = datetime(2030, 5, 15, 15, 0)
+    monkeypatch.setattr("services.busca_profissional.agora_local", lambda: momento)
+    _criar_horario(
+        db, agenda["carla"], momento.date(), time(17, 0), time(17, 30)
+    )
+    db.commit()
+
+    resposta = client.get(ROTA, params={"especialidade": "Pediatria"})
+
+    assert resposta.status_code == 200
+    assert [h["hora_inicio"] for h in resposta.json()[0]["horarios_disponiveis"]] == [
+        "17:00:00"
     ]
 
 

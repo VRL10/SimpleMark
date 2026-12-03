@@ -1,6 +1,9 @@
-"""Horário UTC usado no bloqueio de login e na sessão."""
+"""Relógios UTC e local usados pela autenticação e pela agenda."""
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from core.integracoes import FUSO_CONSULTAS
 
 
 def agora_utc() -> datetime:
@@ -27,13 +30,13 @@ def como_utc(valor: datetime) -> datetime:
 
 
 def agora_local() -> datetime:
-    """Relógio de parede do servidor, sem fuso.
+    """Relógio de parede no fuso usado pelas consultas, sem fuso.
 
-    A agenda (data_horario) guarda data e hora sem fuso, do jeito que o
-    profissional digitou. Comparar aquelas colunas com agora_utc() deslocaria o
-    resultado, então a busca por horário livre usa este relógio.
+    A agenda guarda data e hora sem fuso, do jeito que o profissional digitou.
+    Usar o fuso do servidor poderia deslocar a comparação em ambientes como
+    Docker e Render, que normalmente executam em UTC.
 
     Returns:
-        datetime: Data e hora locais do servidor, sem fuso (naive).
+        datetime: Data e hora de ``FUSO_CONSULTAS``, sem fuso (naive).
     """
-    return datetime.now()
+    return datetime.now(ZoneInfo(FUSO_CONSULTAS)).replace(tzinfo=None)
